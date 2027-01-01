@@ -94,7 +94,8 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
     <button class="ico" id="cfg" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
     <p id="stat" role="status"></p></header>
   <main>
-    <div class="note" id="demo" hidden><p><strong>Demonstração com títulos fictícios.</strong> Conecte sua conta para ver a sua lista do Simkl.</p><button class="btn" id="go">Conectar minha conta</button></div>
+    <div class="note" id="demo" hidden><p id="demot"></p><div class="acts"><button class="btn" data-login id="enter">Entrar com Google</button><button class="btn alt" id="go">Usar sem conta Google</button></div></div>
+    <div class="note" id="tip" hidden><p><strong>Não digite as chaves de novo.</strong> Entre com Google para guardar sua conexão e usar o app em outros aparelhos.</p><div class="acts"><button class="btn" data-login>Entrar com Google</button><button class="btn alt" id="notip">Agora não</button></div></div>
     <button class="find" id="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5"/></svg>Buscar ou adicionar títulos</button>
     <div id="newsrow"></div>
     <div class="tabs" id="tabs"><button data-v="watching">Assistindo</button><button data-v="plantowatch">Quero ver</button><button data-v="hold">Em pausa</button></div>
@@ -124,7 +125,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.0";
+const DAY = 864e5, APP = "onde-passa", VER = "2.1";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -145,6 +146,70 @@ let view = load("view", "watching"), kind = "", term = "";
 let demo = !token, syncing = false, pairing = 0;
 let toRate = []; const own = new Set(); // vistos à espera de nota; marcados pelo próprio app
 
+/* ---------- conta Google: guarda chaves, conexão e serviços no Firestore ---------- */
+// Identificadores públicos do projeto; quem protege os dados são as regras do Firestore (cada conta só lê users/{uid}).
+const FB = { apiKey: "AIzaSyDSUCmu0vnMT0OzQwdk3MDlBV5InF8eiYY", authDomain: "ondepassa-adc89.firebaseapp.com", projectId: "ondepassa-adc89" };
+const SDK = "https://www.gstatic.com/firebasejs/13.5.1/", DOC = `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/users/`;
+let user = null, fb = null, dirty = load("dirty", []), flushing = Promise.resolve(), known; // dirty: campos ainda não enviados
+const ready = new Promise(r => known = r), mine = f => ({ keys, token, off })[f];
+async function cloud(fields) { // sem argumento lê; com { campo: texto } grava só esses campos
+  const r = await fetch(DOC + user.uid + (fields ? "?" + Object.keys(fields).map(f => "updateMask.fieldPaths=" + f).join("&") : ""), { method: fields ? "PATCH" : "GET",
+    headers: { Authorization: "Bearer " + await user.getIdToken(), ...(fields ? { "Content-Type": "application/json" } : {}) },
+    body: fields && JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([f, v]) => [f, { stringValue: v }])) }) });
+  if (r.status === 404 && !fields) return {};
+  if (!r.ok) throw Error("Não consegui acessar os dados da sua conta (" + r.status + ").");
+  return Object.fromEntries(Object.entries((await r.json()).fields || {}).map(([f, v]) => [f, JSON.parse(v.stringValue)]));
+}
+const flush = () => flushing = flushing.catch(() => {}).then(async () => {
+  if (!user || !dirty.length) return;
+  const sent = Object.fromEntries(dirty.map(f => [f, JSON.stringify(mine(f) ?? null)]));
+  await cloud(sent);
+  dirty = dirty.filter(f => JSON.stringify(mine(f) ?? null) !== sent[f]); save("dirty", dirty);
+});
+function push(...f) { if (!load("uid", "")) return; dirty = [...new Set([...dirty, ...f])]; save("dirty", dirty); flush().catch(() => {}); }
+function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} } }
+const LISTA = ["token", "items", "snap", "info", "last", "past", "news"];
+async function adopt(u) { // junta o que está neste navegador com o que está na conta
+  const was = load("uid", "");
+  if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); }
+  user = u; await flush();
+  const c = await cloud(), first = load("uid", "") !== u.uid; save("uid", u.uid);
+  if (first && !c.keys?.simkl) { push("keys", "token", "off"); return; }          // conta nova: sobe o que já existe aqui
+  if (first && !c.token && token && keys.simkl === c.keys.simkl) { push("token"); c.token = token; }
+  if (first && token?.refresh !== c.token?.refresh) { snap = null; items = []; }  // pode ser outra conta do Simkl
+  keys = c.keys || keys; off = c.off || []; token = c.token || null;
+  save("keys", keys); save("off", off); save("token", token);
+  if (token && demo) { demo = false; items = []; info = {}; snap = null; past = {}; news = []; lastSync = 0; }
+  else if (!token && !demo) { wipe(LISTA); startDemo(); }
+}
+const gmsg = e => ({ "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": "", "auth/user-cancelled": "", "auth/popup-blocked": "O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente de novo.",
+  "auth/network-request-failed": "Sem conexão. Tente de novo.", "auth/operation-not-supported-in-this-environment": "O login não funciona aqui. Abra o app no Chrome.", "auth/web-storage-unsupported": "O login não funciona aqui. Abra o app no Chrome." })[e.code]
+  ?? (e.code ? "O login do Google falhou (" + e.code + ")." : e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message);
+let booting = null, linking = null;
+const link = u => linking ??= adopt(u).catch(e => { linking = null; throw e; }); // uma leitura da conta por login
+const boot = () => booting ??= (async () => {
+  const [{ initializeApp }, m] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js")]);
+  const auth = m.getAuth(initializeApp(FB)); auth.languageCode = "pt-BR"; fb = { m, auth };
+  await new Promise(res => m.onAuthStateChanged(auth, async u => {
+    if (u) { if (u.uid !== user?.uid) linking = null; await link(u).catch(e => demo && toast(gmsg(e))); } else user = linking = null;
+    res(); known(); draw(); if (!demo) { idle(); wake(); }
+  }));
+})().catch(e => { booting = null; known(); throw e; });
+async function login() {
+  const b = [...document.querySelectorAll("[data-login]")]; b.forEach(x => x.disabled = true);
+  try {
+    await boot(); const u = user || (await fb.m.signInWithPopup(fb.auth, new fb.m.GoogleAuthProvider())).user;
+    if (u.uid !== user?.uid && user) linking = null;
+    await link(u);
+    if (token) { if (dlg.open) dlg.close(); toast("Você entrou com sua conta Google"); } else settings();
+  } catch (e) { const t = gmsg(e); if (t) toast(t); }
+  b.forEach(x => x.disabled = false); draw();
+}
+async function logout() { // sai só deste navegador; a conta continua guardada
+  await flush().catch(() => {}); await fb?.m.signOut(fb.auth).catch(() => {}); user = null;
+  wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); dlg.close();
+}
+
 /* ---------- Simkl ---------- */
 const form = o => new URLSearchParams(o);
 async function oauth(path, data) {
@@ -153,14 +218,18 @@ async function oauth(path, data) {
 }
 function keepToken(j) {
   token = { access: j.access_token, refresh: j.refresh_token || token?.refresh, scope: j.scope || token?.scope || "", exp: Date.now() + (j.expires_in || 7 * 86400) * 1000 };
-  save("token", token);
+  save("token", token); push("token");
 }
 let refreshing = null, lastPost = 0;
 function refresh() {
   return refreshing ??= (async () => {
+    if (load("uid", "")) { // outro aparelho pode já ter renovado: cada renovação derruba o acesso anterior
+      await Promise.race([ready, sleep(6000)]); const c = user && await cloud().catch(() => null);
+      if (c?.token && c.token.access !== token.access) { token = c.token; save("token", token); if (token.exp > Date.now() + 36e5) return; }
+    }
     const { ok, status, j } = await oauth("token", { grant_type: "refresh_token", client_id: keys.simkl, refresh_token: token.refresh });
     if (ok && j.access_token) return keepToken(j);
-    if (status === 400 || status === 401) { token = null; save("token", null); throw Error("Sua conexão com o Simkl expirou. Conecte de novo em Ajustes."); }
+    if (status === 400 || status === 401) { token = null; save("token", null); push("token"); throw Error("Sua conexão com o Simkl expirou. Conecte de novo em Ajustes."); }
     throw Error("O Simkl não respondeu. Tente de novo em instantes.");
   })().finally(() => refreshing = null);
 }
@@ -361,7 +430,9 @@ const freshNews = () => { // um cartão por título, o mais recente primeiro
 const ago = t => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY); return d < 1 ? "hoje" : d === 1 ? "ontem" : `há ${d} dias`; };
 
 function draw() {
-  $("demo").hidden = !demo;
+  $("demo").hidden = !demo; $("enter").hidden = !!user; $("go").textContent = user ? "Conectar o Simkl" : "Usar sem conta Google"; $("go").classList.toggle("alt", !user);
+  $("demot").innerHTML = `<strong>Demonstração com títulos fictícios.</strong> ${user ? "Falta conectar o Simkl para ver a sua lista." : "Entre para ver a sua lista do Simkl."}`;
+  $("tip").hidden = demo || !!user || !!load("uid", "") || load("notip", false);
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === view);
   const nw = freshNews(), x = $("newsrow").querySelector(".scr")?.scrollLeft || 0;
   $("newsrow").innerHTML = nw.length ? `<button class="sec" data-go="news">Novidades<span>Ver todas</span></button><div class="scr">${nw.slice(0, 12).map(n => `<button class="nw" data-id="${esc(n.i.id)}">${poster(n.i, 185)}<span>${esc(n.s[0])}</span></button>`).join("")}</div>`
@@ -572,20 +643,23 @@ function settings() {
   const list = [...all.values()].sort((a, b) => a.n.localeCompare(b.n));
   const conn = `<label class="f" for="k1">Client ID do Simkl</label><input type="text" id="k1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(keys.simkl)}">
     <label class="f" for="k2">Chave da API do TMDB</label><input type="password" id="k2" autocomplete="off" value="${esc(keys.tmdb)}">
-    <p class="soft">Ficam guardadas só neste navegador.</p><p class="err" id="err" role="alert"></p><button class="btn" id="conn">${token ? "Salvar chaves" : "Conectar ao Simkl"}</button>`;
-  open(token ? `<h2>Ajustes</h2><h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
+    <p class="soft">${user ? "Ficam guardadas na sua conta. Você não precisa digitar de novo." : "Ficam guardadas só neste navegador."}</p><p class="err" id="err" role="alert"></p><button class="btn" id="conn">${token ? "Salvar chaves" : "Conectar ao Simkl"}</button>`;
+  const G = `<button class="btn" data-login>Entrar com Google</button>`;
+  const acct = `<h3>Conta</h3>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>.</p><div class="acts"><button class="btn alt" id="leave">Sair deste aparelho</button></div>` : `<p class="soft">Entre para usar o app em outros aparelhos sem digitar as chaves de novo.</p><div class="acts">${G}</div>`}`;
+  open(token ? `<h2>Ajustes</h2>${acct}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
     ${list.map(o => `<label class="sv">${logo(o.logo)}<span>${esc(o.n)}</span><input type="checkbox" data-o="${esc(o.n)}" ${off.includes(o.n) ? "" : "checked"}></label>`).join("") || "<p>Aparecem aqui depois da primeira sincronização.</p>"}
-    <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar</button></div><h3>Chaves</h3>${conn}`
-  : `<h2>Conectar minha conta</h2><p>Você precisa de duas chaves gratuitas, uma única vez.</p>
+    <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar do Simkl</button></div><h3>Chaves</h3>${conn}`
+  : `<h2>Conectar o Simkl</h2>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>. Falta só informar duas chaves gratuitas, uma única vez.</p>` : `<p>Se você já usou o app com sua conta Google, basta entrar. Sem conta, as chaves ficam só neste navegador.</p><div class="acts" style="margin:12px 0 18px">${G}</div>`}
     <ol><li><a href="https://simkl.com/settings/developer/" target="_blank" rel="noopener">No Simkl</a>, crie um app <strong>AUTH V2</strong> do tipo “TV, devices &amp; command line” e copie o Client ID.</li>
-    <li><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">No TMDB</a>, crie a conta, peça uma chave de uso pessoal e copie a API Key.</li></ol>${conn}`);
+    <li><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">No TMDB</a>, crie a conta, peça uma chave de uso pessoal e copie a API Key.</li></ol>${conn}${user ? acct : ""}`);
+  if ($("leave")) $("leave").onclick = e => { e.target.disabled = true; logout(); };
   $("conn").onclick = connect;
   if ($("again")) $("again").onclick = () => { dlg.close(); sync(true); };
   if ($("out")) $("out").onclick = async () => {
-    const t = token.refresh; for (const k of ["token", "items", "snap", "info", "last", "past", "news"]) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} }
-    token = null; oauth("revoke", { client_id: keys.simkl, token: t }).catch(() => {}); startDemo(); dlg.close();
+    const t = token.refresh; wipe(LISTA);
+    token = null; push("token"); oauth("revoke", { client_id: keys.simkl, token: t }).catch(() => {}); startDemo(); dlg.close();
   };
-  $("body").querySelectorAll("[data-o]").forEach(b => b.onchange = () => { off = b.checked ? off.filter(n => n !== b.dataset.o) : [...off, b.dataset.o]; save("off", off); draw(); });
+  $("body").querySelectorAll("[data-o]").forEach(b => b.onchange = () => { off = b.checked ? off.filter(n => n !== b.dataset.o) : [...off, b.dataset.o]; save("off", off); push("off"); draw(); });
 }
 async function connect() {
   const err = s => { if ($("err")) $("err").textContent = s; }, k = { simkl: $("k1").value.trim(), tmdb: $("k2").value.trim() };
@@ -593,10 +667,10 @@ async function connect() {
   const old = keys; keys = k; $("conn").disabled = true; err("");
   try {
     await tmdb("/configuration");
-    if (token && old.simkl === k.simkl) { save("keys", keys); dlg.close(); return sync(); }
+    if (token && old.simkl === k.simkl) { save("keys", keys); push("keys"); dlg.close(); return sync(); }
     const { ok, j } = await oauth("device", { client_id: k.simkl, scope: "media:read media:write" });
     if (!ok || !j.device_code) throw Error("O Simkl não aceitou o Client ID. Confira se o app é AUTH V2.");
-    save("keys", keys); await pair(j);
+    save("keys", keys); push("keys"); await pair(j);
   } catch (e) { if (!token) keys = k; else keys = old; err(e instanceof TypeError ? "Sem conexão, ou esta tela bloqueia acesso à internet. Abra o app pelo endereço publicado." : e.message); if ($("conn")) $("conn").disabled = false; }
 }
 async function pair(j) {
@@ -635,7 +709,8 @@ $("find").onclick = () => { $("q").value = term = ""; go({ to: "search" }); $("q
 $("mode").onclick = () => { gridOn = !gridOn; drawDeck(); };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if ("back" in d) back();
+  if ("login" in d) login();
+  else if ("back" in d) back();
   else if (d.go) go({ to: d.go });
   else if (d.svc) { $("deck").style.setProperty("--t", Math.max(0, b.getBoundingClientRect().top) + "px"); go({ to: "deck", s: d.svc }); }
   else if (d.turn) turn(pos + +d.turn);
@@ -644,13 +719,15 @@ document.addEventListener("click", e => {
   else if (d.id) { const i = byId(d.id); if (i) detail(i); }
   else if (d.add || d.res) { const r = (term ? found : hot || [])[+(d.add ?? d.res)]; if (r) d.add ? want(r) : preview(r); }
 });
+$("notip").onclick = () => { save("notip", true); draw(); };
 $("sync").onclick = () => sync(); $("cfg").onclick = $("go").onclick = settings; $("close").onclick = () => dlg.close();
 dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 dlg.onclose = () => { pairing++; document.body.append($("toast")); askNext(); };
 const wake = () => { if (!demo && !document.hidden && Date.now() - lastSync > 18e5) sync(); };
 document.addEventListener("visibilitychange", wake);
 if (history.state) history.replaceState(null, "");
-if (demo) startDemo(); else { idle(); draw(); wake(); }
+if (demo) startDemo(); else { idle(); draw(); wake(); navigator.storage?.persist?.().catch(() => {}); } // pede ao navegador para não apagar os dados
+boot().catch(() => {});
 }
 </script>
 </body>

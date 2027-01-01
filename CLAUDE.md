@@ -20,7 +20,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Testes: `pip install playwright`, ter o Google Chrome instalado e rodar `python3 tests/test_app.py` (termina em `OK`; telas em `tests/telas/`)
 
 ## Regras
-- Nunca colocar chaves ou tokens no código, nos testes ou no git. O usuário digita as chaves no app; elas ficam no localStorage do navegador.
+- Nunca colocar chaves ou tokens do Simkl e do TMDB no código, nos testes ou no git. O usuário digita as chaves no app; elas ficam no localStorage e, com login Google, no Firestore da conta. A configuração `FB` (apiKey do Firebase) é pública por natureza e pode ficar no código.
 - Mostrar só assinatura, grátis ou com anúncios. Sem aluguel nem compra.
 - Textos vindos das APIs passam por `esc()` antes de virar HTML.
 - Manter os créditos a Simkl, JustWatch e TMDB no rodapé e o link de cada título para o Simkl.
@@ -39,6 +39,13 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - A nota (1 a 10) vale para o título inteiro, não por episódio.
 - Mudou o formato dos dados salvos? Aumentar `DATA` para forçar uma leitura completa.
 - Anime é gravado dentro de `shows` em `/sync/history`, com temporada 1 (numeração AniDB).
+
+## Conta Google (Firebase, projeto ondepassa-adc89)
+- Login opcional por popup (redirect não funciona com domínio diferente do authDomain). Só o SDK de Auth é carregado; o Firestore é usado por REST.
+- `users/{uid}` guarda `keys`, `token` e `off` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
+- Mudou um desses três campos? Chamar `push("campo")`. Sem rede, ele fica em `dirty` e sobe depois.
+- Antes de renovar o token do Simkl, `refresh()` relê a conta: outro aparelho pode já ter renovado.
+- "Sair deste aparelho" limpa só o navegador; "Desconectar do Simkl" vale para todos os aparelhos.
 
 ## TMDB
 - Streaming: `watch/providers`, região `BR`, dados do JustWatch. Crédito obrigatório.

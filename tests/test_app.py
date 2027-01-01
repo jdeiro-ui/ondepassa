@@ -10,8 +10,21 @@ T=lambda n:f"2026-12-01T00:00:{n:02d}Z"
 def show():
     return {"added_to_watchlist_at":"2026-01-01T00:00:00Z","last_watched_at":st["last"],"status":"watching","user_rating":st["rate"],"next_to_watch":f"S02E0{st['ep']}","watched_episodes_count":8+st["ep"],"total_episodes_count":20,"show":{"title":"Show <b>A","year":2022,"ids":{"simkl":10,"slug":"a","tmdb":"100"}}}
 NEW={"status":"plantowatch","added_to_watchlist_at":"2026-12-05T00:00:00Z","movie":{"title":"New","year":2026,"ids":{"simkl":40,"tmdb":"400"}}}
+docs={}  # Firestore simulado: uid -> campos
+FAKE="""let cb;const U=()=>{const u=localStorage.fakeuser;return u?{uid:u,email:u+'@exemplo.com',getIdToken:async()=>'id-'+u}:null};
+export const getAuth=()=>({}),onAuthStateChanged=(a,f)=>{cb=f;setTimeout(()=>f(U()),50)},signOut=async()=>{delete localStorage.fakeuser;cb(null)};
+export class GoogleAuthProvider{}
+export const signInWithPopup=async()=>{if(window.popupError)throw Object.assign(Error('x'),{code:window.popupError});localStorage.fakeuser=window.who||'ana';cb(U());return{user:U()}};"""
 def handle(route):
-    q=route.request; u=urlparse(q.url); p=u.path; qs=parse_qs(u.query); body=q.post_data or ""
+    q=route.request; u=urlparse(q.url); p=u.path;
+    if u.netloc=="www.gstatic.com": return route.fulfill(body=FAKE if "auth" in p else "export const initializeApp=()=>({})",content_type="text/javascript",headers={"access-control-allow-origin":"*"})
+    if u.netloc=="firestore.googleapis.com":
+        h={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"*"}; uid=p.split("/")[-1]
+        if q.method=="OPTIONS": return route.fulfill(status=200,headers=h)
+        if q.headers.get("authorization")!="Bearer id-"+uid: return route.fulfill(status=403,json={},headers=h)
+        if q.method=="GET": return route.fulfill(status=200 if uid in docs else 404,json={"fields":docs.get(uid,{})},headers=h)
+        f=json.loads(q.post_data)["fields"]; assert sorted(f)==sorted(parse_qs(u.query)["updateMask.fieldPaths"]); docs.setdefault(uid,{}).update(f); return route.fulfill(json={"fields":docs[uid]},headers=h)
+    qs=parse_qs(u.query); body=q.post_data or ""
     log.append((q.method,u.netloc+p,u.query,body))
     def j(o,s=200): route.fulfill(status=s,json=o,headers={"access-control-allow-origin":"*","access-control-allow-headers":"*"})
     if q.method=="OPTIONS": return j({})
@@ -24,6 +37,7 @@ def handle(route):
             st["poll"]+=1
             return j({"error":"authorization_pending"},400) if st["poll"]<2 else j({"access_token":"at",**tk})
         if p=="/oauth2/revoke": return j({})
+        if st.get("only") and st["only"]!=q.headers.get("authorization","")[7:]: return j({"error":"x"},401)
         if st["expire"] and "at2" not in q.headers.get("authorization",""): return j({"error":"x"},401)
         if p=="/sync/activities": return j({"all":T(st["act"]),"tv_shows":{"removed_from_list":st["rm"],"rated_at":st["rated"]}})
         mv={"status":"plantowatch","added_to_watchlist_at":"2026-01-01T00:00:00Z","movie":{"title":"Film","year":2020,"ids":{"simkl":20,"imdb":"tt1"}}}
@@ -56,7 +70,7 @@ def handle(route):
 posts=lambda e:[json.loads(l[3]) for l in log if l[0]=="POST" and l[1].endswith(e)]
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome")
-    c=b.new_context(viewport={"width":390,"height":800},device_scale_factor=2,has_touch=True); pg=c.new_page(); errs=[]; n=[0]
+    c=b.new_context(viewport={"width":390,"height":800},device_scale_factor=2,has_touch=True); c.set_default_timeout(8000); pg=c.new_page(); errs=[]; n=[0]
     pg.on("pageerror",lambda e:errs.append(str(e)))
     def shot(): n[0]+=1; pg.wait_for_timeout(450); pg.screenshot(path=str(OUT/f"{n[0]:02d}.png"))
     def synced(): pg.wait_for_function("document.getElementById('stat').textContent.startsWith('Sincronizado') && !document.querySelector('.busy')",timeout=15000)
@@ -75,7 +89,7 @@ with sync_playwright() as pw:
     pg.go_back(); assert pg.is_hidden("#deck")
     pg.click("[data-go=news]"); shot(); assert pg.locator("#nlist .g").count()==3; pg.click("#news [data-back]"); pg.wait_for_selector("#news",state="hidden")
     # conectar
-    pg.click("#go"); shot(); pg.fill("#k1","cid"); pg.fill("#k2","tk"); pg.click("#conn"); pg.wait_for_selector(".code"); shot(); synced()
+    pg.wait_for_timeout(200); pg.click("#go"); shot(); pg.fill("#k1","cid"); pg.fill("#k2","tk"); pg.click("#conn"); pg.wait_for_selector(".code"); shot(); synced()
     assert "HBO Max" in pg.inner_text("#list") and "canal" not in pg.inner_text("#list").lower()
     pg.click("text=Quero ver"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t and "Sem streaming" in t; shot()
     assert not pg.locator("#newsrow .nw").count(), "primeira leitura não gera novidade"
@@ -108,7 +122,19 @@ with sync_playwright() as pw:
     st.update(gone=True,rm="b",expire=True); st["act"]+=1; pg.click("#sync"); pg.wait_for_timeout(1200); synced(); assert all(i["id"]!=20 for i in stored("items"))
     assert sum("grant_type=refresh_token" in l[3] for l in log)==1
     k=len(log); pg.reload(); pg.wait_for_timeout(600); assert len([l for l in log[k:] if "simkl.com" in l[1]])==0
-    pg.click("#cfg"); shot(); pg.click("#out"); assert pg.inner_text("#stat")=="Demonstração"
+    # conta Google: sobe o que já existe, entra em outro aparelho sem chaves, renova só uma vez, troca de conta
+    val=lambda u,f:json.loads(docs[u][f]["stringValue"])
+    assert not docs; pg.evaluate("window.popupError='auth/popup-blocked'"); pg.click("#tip [data-login]"); toast("bloqueou"); pg.evaluate("window.popupError=''"); pg.click("#tip [data-login]"); toast("Você entrou"); pg.wait_for_selector("#tip",state="hidden"); pg.wait_for_timeout(300)
+    assert val("ana","keys")=={"simkl":"cid","tmdb":"tk"} and val("ana","token")["access"]=="at2"
+    c2=b.new_context(viewport={"width":390,"height":800}); p2=c2.new_page(); p2.on("pageerror",lambda e:errs.append(str(e)))
+    c2.route(re.compile("^https://"),handle); c2.route("http://app.test/**",lambda r:r.fulfill(path=str(ROOT/(urlparse(r.request.url).path.strip("/") or "index.html"))))
+    p2.goto("http://app.test/"); p2.screenshot(path=str(OUT/"login.png")); p2.click("#enter"); p2.wait_for_function("document.getElementById('stat').textContent.startsWith('Sincronizado')",timeout=15000)
+    assert "HBO Max" in p2.inner_text("#list") and p2.is_hidden("#demo") and p2.evaluate("JSON.parse(localStorage.getItem('op.keys')).simkl")=="cid"
+    docs["ana"]["token"]["stringValue"]=json.dumps({**val("ana","token"),"access":"at2-novo"}); st["only"]="at2-novo"; k=len(log); pg.click("#sync"); pg.wait_for_timeout(1500); synced()
+    assert stored("token")["access"]=="at2-novo" and not [l for l in log[k:] if "/oauth2/token" in l[1]], "outro aparelho já renovou: usar o acesso da conta"
+    st["only"]=None; p2.click("#cfg"); p2.screenshot(path=str(OUT/"conta.png")); p2.click("#leave"); p2.wait_for_selector("#enter"); assert p2.evaluate("Object.keys(localStorage).filter(k=>/keys|token|items|uid/.test(k)).length")==0 and val("ana","token"), "sair limpa o aparelho e mantém a conta"
+    p2.evaluate("window.who='bia'"); p2.click("#enter"); p2.wait_for_selector("#k1"); assert p2.input_value("#k1")=="" and "Falta só" in p2.inner_text("#body"); p2.screenshot(path=str(OUT/"chaves.png")); c2.close()
+    pg.click("#cfg"); shot(); pg.click("#out"); pg.wait_for_timeout(300); assert val("ana","token") is None and val("ana","keys")["simkl"]=="cid"; assert pg.inner_text("#stat")=="Demonstração"
     assert pg.evaluate("document.documentElement.scrollWidth")==390
     assert all("client_id=cid&app-name=onde-passa" in l[2] for l in log if "simkl.com/sync" in l[1])
     for w,h,cs in((360,640,"dark"),(1100,800,"light")):
