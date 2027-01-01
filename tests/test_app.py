@@ -12,7 +12,8 @@ def show():
 NEW={"status":"plantowatch","added_to_watchlist_at":"2026-12-05T00:00:00Z","movie":{"title":"New","year":2026,"ids":{"simkl":40,"tmdb":"400"}}}
 docs={}  # Firestore simulado: uid -> campos
 FAKE="""let cb;const U=()=>{const u=localStorage.fakeuser;return u?{uid:u,email:u+'@exemplo.com',getIdToken:async()=>'id-'+u}:null};
-export const getAuth=()=>({}),onAuthStateChanged=(a,f)=>{cb=f;setTimeout(()=>f(U()),50)},signOut=async()=>{delete localStorage.fakeuser;cb(null)};
+export class browserPopupRedirectResolver{}
+export const indexedDBLocalPersistence=1,browserLocalPersistence=2,initializeAuth=()=>({}),onAuthStateChanged=(a,f)=>{cb=f;setTimeout(()=>f(U()),50)},signOut=async()=>{delete localStorage.fakeuser;cb(null)};
 export class GoogleAuthProvider{}
 export const signInWithPopup=async()=>{if(window.popupError)throw Object.assign(Error('x'),{code:window.popupError});localStorage.fakeuser=window.who||'ana';cb(U());return{user:U()}};"""
 def handle(route):
@@ -79,7 +80,7 @@ with sync_playwright() as pw:
     c.route(re.compile("^https://"),handle)
     c.route("http://app.test/**",lambda r:r.fulfill(path=str(ROOT/(urlparse(r.request.url).path.strip("/") or "index.html"))))
     # demonstração: baralho, arrastar, grade, nota, novidades, voltar
-    pg.goto("http://app.test/"); shot()
+    pg.goto("http://app.test/"); assert "[native code]" in pg.evaluate("String(window.open)"), "o login precisa do window.open do navegador"; shot()
     pg.click("[data-svc=Netflix]"); shot(); assert pg.inner_text("#dpos")=="1 de 2"; assert pg.evaluate("getComputedStyle(document.querySelector('#foot .alt')).backgroundColor")!="rgb(255, 255, 255)"
     bx=pg.locator("#stage").bounding_box(); y=bx["y"]+bx["height"]/2
     pg.mouse.move(300,y); pg.mouse.down(); pg.mouse.move(200,y,steps=4); pg.mouse.move(100,y,steps=4); pg.mouse.up(); assert pg.inner_text("#dpos")=="2 de 2"
@@ -124,7 +125,7 @@ with sync_playwright() as pw:
     k=len(log); pg.reload(); pg.wait_for_timeout(600); assert len([l for l in log[k:] if "simkl.com" in l[1]])==0
     # conta Google: sobe o que já existe, entra em outro aparelho sem chaves, renova só uma vez, troca de conta
     val=lambda u,f:json.loads(docs[u][f]["stringValue"])
-    assert not docs; pg.evaluate("window.popupError='auth/popup-blocked'"); pg.click("#tip [data-login]"); toast("bloqueou"); pg.evaluate("window.popupError=''"); pg.click("#tip [data-login]"); toast("Você entrou"); pg.wait_for_selector("#tip",state="hidden"); pg.wait_for_timeout(300)
+    assert not docs; pg.evaluate("window.popupError='auth/popup-blocked'"); pg.click("#tip [data-login]"); toast("não abriu"); pg.evaluate("window.popupError=''"); pg.click("#tip [data-login]"); toast("Você entrou"); pg.wait_for_selector("#tip",state="hidden"); pg.wait_for_timeout(300)
     assert val("ana","keys")=={"simkl":"cid","tmdb":"tk"} and val("ana","token")["access"]=="at2"
     c2=b.new_context(viewport={"width":390,"height":800}); p2=c2.new_page(); p2.on("pageerror",lambda e:errs.append(str(e)))
     c2.route(re.compile("^https://"),handle); c2.route("http://app.test/**",lambda r:r.fulfill(path=str(ROOT/(urlparse(r.request.url).path.strip("/") or "index.html"))))

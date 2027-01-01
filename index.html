@@ -120,8 +120,8 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 <div id="toast" role="status" hidden></div>
 
 <script>
+"use strict"; // fora do bloco: sem isto, funções como open() substituiriam as do navegador
 {
-"use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -182,14 +182,16 @@ async function adopt(u) { // junta o que está neste navegador com o que está n
   if (token && demo) { demo = false; items = []; info = {}; snap = null; past = {}; news = []; lastSync = 0; }
   else if (!token && !demo) { wipe(LISTA); startDemo(); }
 }
-const gmsg = e => ({ "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": "", "auth/user-cancelled": "", "auth/popup-blocked": "O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente de novo.",
+const gmsg = e => ({ "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": "", "auth/user-cancelled": "", "auth/popup-blocked": "A janela do Google não abriu. Toque de novo. Se continuar, permita pop-ups para este site.",
   "auth/network-request-failed": "Sem conexão. Tente de novo.", "auth/operation-not-supported-in-this-environment": "O login não funciona aqui. Abra o app no Chrome.", "auth/web-storage-unsupported": "O login não funciona aqui. Abra o app no Chrome." })[e.code]
   ?? (e.code ? "O login do Google falhou (" + e.code + ")." : e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message);
 let booting = null, linking = null;
 const link = u => linking ??= adopt(u).catch(e => { linking = null; throw e; }); // uma leitura da conta por login
 const boot = () => booting ??= (async () => {
   const [{ initializeApp }, m] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js")]);
-  const auth = m.getAuth(initializeApp(FB)); auth.languageCode = "pt-BR"; fb = { m, auth };
+  // Carrega a janela de login antes do toque; se isso ficar para depois, o navegador bloqueia o pop-up (nome interno do SDK 13.5.1)
+  class Resolver extends m.browserPopupRedirectResolver { get _shouldInitProactively() { return true; } }
+  const auth = m.initializeAuth(initializeApp(FB), { persistence: [m.indexedDBLocalPersistence, m.browserLocalPersistence], popupRedirectResolver: Resolver }); auth.languageCode = "pt-BR"; fb = { m, auth };
   await new Promise(res => m.onAuthStateChanged(auth, async u => {
     if (u) { if (u.uid !== user?.uid) linking = null; await link(u).catch(e => demo && toast(gmsg(e))); } else user = linking = null;
     res(); known(); draw(); if (!demo) { idle(); wake(); }
