@@ -90,7 +90,7 @@ def handle(route):
         if p.startswith("/3/search/tv"): return j({"results":[{"id":300}]})
         if p=="/3/tv/100/season/2/watch/providers": return j({"results":{"BR":pr("HBO Max","HBO Max Amazon Channel")}})
         E=lambda n,d,t="Nome <i>":{"episode_number":n,"name":t,"air_date":d}
-        if p=="/3/tv/100" and "aggregate_credits" in qs.get("append_to_response",[""])[0]: return j({"name":"A","original_name":"A","number_of_seasons":3,"number_of_episodes":28,"status":"Returning Series","created_by":[{"name":"Cria"}],"networks":[{"name":"HBO"}],"aggregate_credits":{"cast":[{"name":"Pouco","roles":[{"character":"P"}],"total_episode_count":2,"order":0},{"name":"Muito","roles":[{"character":"M"}],"total_episode_count":20,"order":5}],"crew":[{"name":"Dirige","jobs":[{"job":"Director","episode_count":9}]}]},"content_ratings":{"results":[{"iso_3166_1":"BR","rating":"L"}]}})
+        if p=="/3/tv/100" and "aggregate_credits" in qs.get("append_to_response",[""])[0]: return j({"name":"A","original_name":"원제","number_of_seasons":3,"number_of_episodes":28,"status":"Returning Series","created_by":[{"name":"Cria"}],"networks":[{"name":"HBO"}],"aggregate_credits":{"cast":[{"name":"Pouco","roles":[{"character":"P"}],"total_episode_count":2,"order":0},{"name":"Muito","roles":[{"character":"M"}],"total_episode_count":20,"order":5}],"crew":[{"name":"Dirige","jobs":[{"job":"Director","episode_count":9}]}]},"content_ratings":{"results":[{"iso_3166_1":"BR","rating":"L"}]}})
         if p=="/3/tv/100" and "season/2" in qs["append_to_response"][0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
         if p=="/3/tv/510" and "season/3" in qs["append_to_response"][0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
         if p=="/3/tv/100": return j({"last_episode_to_air":{"air_date":D(-7),"season_number":3,"episode_number":1},"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
@@ -160,7 +160,7 @@ with sync_playwright() as pw:
     pg.click("#stage .k"); pg.wait_for_function("document.getElementById('sc').textContent.includes('91%')"); assert pg.get_attribute("#sc a","href")=="https://www.imdb.com/title/tt10/"
     # elenco, criação, ficha técnica e prêmios, com uma só consulta ao Simkl por título
     pg.wait_for_selector("#tech dl"); t=pg.inner_text("#cast"); assert "Criação: Cria" in t and t.index("Muito")<t.index("Pouco"), t
-    t=pg.inner_text("#tech"); assert "Livre" in t and "3 temporadas, 28 episódios" in t and "Em andamento" in t and "Dirige" in t and "HBO" in t and "Título original" not in t, t
+    t=pg.inner_text("#tech"); assert "Livre" in t and "3 temporadas, 28 episódios" in t and "Em andamento" in t and "Dirige" in t and "HBO" in t and pg.inner_text("#orig")=="Título original: 원제 (Show <b>A)", t
     pg.wait_for_selector("#aw .win"); t=pg.inner_text("#aw"); assert "Venceu 2 Emmys" in t and "24 prêmios e 1 indicação no total" in t and pg.get_attribute("#aw a","href").endswith("/tt10/awards/"), t
     pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert t.startswith("7 já lançados, 2 por vir") and "T2 E3" not in t and "T2 E4" in t and "Nome <i>" in t and pg.locator("#eps .ep").count()==5, t
     shot(); pg.click("#more"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==9 and "T3 E2" in t and "Sem data" in t and "Episódio 1" not in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden")
@@ -182,7 +182,7 @@ with sync_playwright() as pw:
     st["nf"]=True; pg.click("[data-add='0']"); toast("não reconheceu"); st["nf"]=False
     pg.click("[data-res='0']"); pg.wait_for_selector("#want"); assert "MUBI" in pg.inner_text("#body")
     pg.wait_for_selector("#tech dl"); t=pg.inner_text("#cast"); assert "Direção: Dira" in t and t.index("Um <i>")<t.index("Dois"), t
-    t=pg.inner_text("#tech").replace("\u00a0"," "); assert "14 anos" in t and "2h 5min" in t and "3 de maio de 2026" in t and "Estados Unidos" in t and "New <x>" in t and "US$ 500 mi" in t and "Orçamento" not in t and "Rota" in t, t
+    t=pg.inner_text("#tech").replace("\u00a0"," "); assert "14 anos" in t and "2h 5min" in t and "3 de maio de 2026" in t and "Estados Unidos" in t and pg.inner_text("#orig")=="Título original: New <x>" and "US$ 500 mi" in t and "Orçamento" not in t and "Rota" in t, t
     # trailer: oficial em português; sem oficial, o do Simkl; sem nenhum, busca no YouTube
     tr=lambda t:pg.wait_for_function("t=>document.getElementById('tr')?.textContent.trim()===t",arg=t); href=lambda:pg.get_attribute("#tr","href")
     tr("Ver trailer oficial em português"); assert href().endswith("v=trailerPT1"); pg.wait_for_function("(()=>{const r=document.getElementById('dlg').getBoundingClientRect();return r.top===0&&r.height===innerHeight&&r.width===innerWidth})()"); shot() # ficha em tela cheia

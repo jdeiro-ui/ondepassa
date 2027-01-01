@@ -157,7 +157,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.3";
+const DAY = 864e5, APP = "onde-passa", VER = "3.4";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -841,13 +841,13 @@ async function credits(x) {
   const br = l => (l || []).find(z => z.iso_3166_1 === "BR"), age = x.film ? br(d.release_dates?.results)?.release_dates.map(z => z.certification).find(Boolean) : br(d.content_ratings?.results)?.rating;
   const made = uniq((d.created_by || []).map(p => p.name)), dir = by("Director"), pais = (d.origin_country?.length ? d.origin_country : (d.production_countries || []).map(z => z.iso_3166_1)).map(z => nameOf(CC, z));
   const ST = { Released: "", "Post Production": "Em pós-produção", "In Production": "Em produção", Planned: "Planejado", Rumored: "Apenas rumor", Canceled: x.film ? "Cancelado" : "Cancelada", Ended: "Encerrada", "Returning Series": "Em andamento", Pilot: "Piloto" };
-  const o = { lead: !x.film && made.length ? ["Criação", made] : ["Direção", dir],
+  const o = { orig: d.original_title || d.original_name || "", lead: !x.film && made.length ? ["Criação", made] : ["Direção", dir],
     cast: [...(c.cast || [])].sort((a, b) => x.film ? a.order - b.order : b.total_episode_count - a.total_episode_count || a.order - b.order).slice(0, 15).map(p => ({ n: p.name, c: p.character || p.roles?.[0]?.character || "", p: p.profile_path })),
     f: [["Classificação", age && (/^L/i.test(age) ? "Livre" : /^\d+$/.test(age) ? age + " anos" : age)], ["Roteiro", x.film && by("Screenplay", "Writer", "Story").join(", ")], ["Direção", !x.film && made.length && dir.join(", ")], ["Trilha sonora", by("Original Music Composer").join(", ")],
       ["Estreia", (d.release_date || d.first_air_date) && full(d.release_date || d.first_air_date)], ["Duração", x.film && d.runtime && (d.runtime > 59 ? Math.floor(d.runtime / 60) + "h" + (d.runtime % 60 ? " " + d.runtime % 60 + "min" : "") : d.runtime + " min")],
       ["Tamanho", !x.film && d.number_of_seasons && `${d.number_of_seasons} ${d.number_of_seasons > 1 ? "temporadas" : "temporada"}, ${d.number_of_episodes} ${d.number_of_episodes > 1 ? "episódios" : "episódio"}`], ["Situação", ST[d.status] ?? d.status],
       ["Canal original", !x.film && uniq((d.networks || []).map(n => n.name)).join(", ")], ["Produção", uniq((d.production_companies || []).map(n => n.name)).join(", ")], ["País", pais.join(", ")], ["Idioma original", d.original_language && nameOf(LN, d.original_language)],
-      ["Título original", (d.original_title || d.original_name) !== (d.title || d.name) && (d.original_title || d.original_name)], ["Orçamento", d.budget > 1e4 && money(d.budget)], ["Bilheteria mundial", d.revenue > 1e4 && money(d.revenue)]].filter(z => z[1]) };
+      ["Orçamento", d.budget > 1e4 && money(d.budget)], ["Bilheteria mundial", d.revenue > 1e4 && money(d.revenue)]].filter(z => z[1]) };
   moreSaved.set(k, o); return o;
 }
 function prizes(t) { // "Won 2 Oscars. 24 wins & 62 nominations total"
@@ -859,6 +859,9 @@ function prizes(t) { // "Won 2 Oscars. 24 wins & 62 nominations total"
     return { t: [w && `${w[1]} ${+w[1] > 1 ? "prêmios" : "prêmio"}`, i && `${i[1]} ${+i[1] > 1 ? "indicações" : "indicação"}`].filter(Boolean).join(" e ") + " no total" };
   });
 }
+// Sempre visível sob o título; se estiver em outro alfabeto, acrescenta o nome internacional do Simkl
+const origLine = (o, t) => `Título original: ${esc(o)}${o && t && !/\p{Script=Latin}/u.test(o) && /\p{Script=Latin}/u.test(t) ? ` (${esc(t)})` : ""}`;
+const ORIG = (o, t) => `<p class="soft" id="orig">${o ? origLine(o, t) : "Título original: …"}</p>`;
 const CAST = `<div id="cast"></div>`, MORE = `<div id="aw"></div><div id="tech"></div>`;
 async function fillMore(x) {
   const c = $("cast"), t = $("tech"), a = $("aw"); if (!c) return;
@@ -868,7 +871,9 @@ async function fillMore(x) {
   };
   prize();
   const o = demo ? { lead: ["Direção", ["Pessoa Fictícia"]], cast: [{ n: "Atriz Fictícia", c: "Protagonista" }, { n: "Ator Fictício", c: "Antagonista" }, { n: "Outra Pessoa", c: "Vizinha" }], f: [["Classificação", "14 anos"], ["País", "Brasil"]] } : await credits(x).catch(() => null);
-  if (!o || !c.isConnected) return;
+  if (!c.isConnected) return;
+  const g = $("orig"); if (o?.orig) g.innerHTML = origLine(o.orig, x.title); else if (/…$/.test(g.textContent)) { if (x.title) g.textContent = (demo ? "Título original: " : "Título no Simkl: ") + x.title; else g.remove(); }
+  if (!o) return;
   c.innerHTML = (o.lead[1].length ? `<p><strong>${o.lead[0]}:</strong> ${esc(o.lead[1].join(", "))}</p>` : "") + (o.cast.length ? `<h3>Elenco principal</h3><div class="cs" tabindex="0" role="group" aria-label="Elenco principal">${o.cast.map((p, n) => `<div>${pic(p.n.split(" ").map(z => z[0]).slice(0, 2).join(""), p.p && "https://image.tmdb.org/t/p/w185" + p.p, n)}<strong>${esc(p.n)}</strong><small>${esc(p.c)}</small></div>`).join("")}</div>` : "");
   t.innerHTML = o.f.length ? `<h3>Ficha técnica</h3><dl>${o.f.map(([n, v]) => `<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
 }
@@ -924,7 +929,7 @@ async function late(i) { // já visto: consulta onde assistir só ao abrir
 function detail(i) {
   const old = !ACTIVE.includes(i.status);
   const c = info[i.id] || {}, path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
-  open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${SC}${i.film && !demo ? TR : ""}
+  open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${ORIG("", i.title)}${SC}${i.film && !demo ? TR : ""}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
   ${old ? `<p><strong>${LISTS[i.status] || "No seu Simkl"}${i.last ? ": " + esc(day(local(new Date(i.last)))) : ""}</strong>${!i.film && i.seen ? ` <span class="soft">(${i.seen} ${i.seen > 1 ? "episódios" : "episódio"})</span>` : ""}</p>` : ""}
@@ -947,7 +952,7 @@ async function preview(r) { // título que ainda não está na lista
   let c; try { c = await facts(r.film, r.tid); } catch (e) { if ($("body").firstChild === me) open(`${hero("", r.t, "")}<p>${esc(e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message)}</p>`); return; }
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid };
-  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
+  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${ORIG(r.o, "")}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
   <div class="acts"><button class="btn" id="want">Quero ver</button></div>${MORE}`);
   fillMore({ film: r.film, tid: r.tid }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
