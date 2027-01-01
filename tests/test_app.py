@@ -206,9 +206,13 @@ with sync_playwright() as pw:
     assert "1. Sucesso <b>" in t[0] and "Ação" in t[0] and "Netflix" in t[0] and "Já visto" in t[1] and "3. Cinema" in t[2] and "Sem streaming no Brasil" in t[2], t
     pg.click("[data-tm=new]"); t=pg.inner_text("#list"); assert pg.locator("#list .er").count()==2 and "Já visto" not in t and "1. Sucesso" in t and "3. Cinema" in t, t
     shot(); pg.click("[data-tm=mine]"); assert pg.locator("#list .er").count()==1; k=len(posts("add-to-list")); pg.click("[data-tadd='601']"); toast("Adicionado aos seus filmes"); assert posts("add-to-list")[k:][0]["movies"][0]["ids"]=={"tmdb":"601"}
-    pg.wait_for_timeout(1500); k=len([l for l in log if "/trending/movie" in l[1]]); pg.click("[data-v=can]"); pg.click("[data-v=trend]"); pg.wait_for_timeout(300); assert len([l for l in log if "/trending/movie" in l[1]])==k==2, "ranking guardado por 12 horas"
+    pg.wait_for_timeout(1500); k=len([l for l in log if "/trending/movie" in l[1]]); pg.click("[data-v=can]"); pg.click("[data-v=trend]"); pg.wait_for_timeout(300); assert len([l for l in log if "/trending/movie" in l[1]])==k==5, "ranking guardado por 12 horas"
     assert "1. Sucesso" in pg.inner_text("#list"), "recém-adicionado continua à vista"
     pg.reload(); pg.click("[data-v=trend]"); assert "Já visto" not in pg.inner_text("#list") and pg.get_attribute("[data-tm=new]","aria-pressed")=="true"; pg.click("[data-tm=mine]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#want"); pg.click("#close"); pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("[data-tm=new]"); pg.click("[data-tm=new]"); pg.wait_for_selector("#list .er"); assert "Assistindo" in pg.inner_text("#list"); pg.click("[data-v=watching]")
+    # ano de lançamento: filtra, combina com os outros e fica salvo
+    pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.select_option("#tage","3"); t=pg.inner_text("#tl"); assert "Feito" not in t and "Cinema" in t and "2 títulos entre os 3 filmes" in pg.inner_text("#tn"), t; shot()
+    pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); t=pg.inner_text("#tl"); assert "Futura" in t and "Nova" not in t and pg.input_value("#tage")=="3", t
+    pg.reload(); pg.click("[data-v=trend]"); assert pg.input_value("#tage")=="3" and "Nova" not in pg.inner_text("#tl"); pg.select_option("#tage",""); assert "Nova" in pg.inner_text("#tl")
     # marcar como visto o que não está na lista: filme e série inteira, com confirmação, erro e pedido de nota
     hist=lambda:[x for x in posts("/sync/history") if '"completed"' in json.dumps(x)]
     pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#all"); pg.click("#all"); pg.click("[data-w=x]"); pg.click("#all"); assert not hist() and "episódios" not in pg.inner_text("#when")

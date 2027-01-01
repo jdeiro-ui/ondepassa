@@ -34,6 +34,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .tabs{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;padding:14px 20px 0;font-size:17px;font-weight:600}
 .tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;min-height:46px;border-bottom:3px solid transparent;color:var(--soft)}.tabs [aria-pressed=true]{border-color:currentColor;color:var(--ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px 20px 0}.chips::-webkit-scrollbar{display:none}
+.chips select{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font-family:inherit;font-size:15px;font-weight:600}.chips select.on{background:var(--ink);color:var(--bg)}
 .chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);font-size:15px;font-weight:600}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #nav{position:fixed;inset:auto 0 0;z-index:4;display:flex;max-width:720px;margin:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 #nav button{flex:1;min-height:56px;display:grid;place-items:center;align-content:center;gap:3px;border-radius:16px;font-size:14px;font-weight:600;color:var(--soft)}#nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#nav [aria-pressed=true]{color:var(--hot);font-weight:800}
@@ -158,7 +159,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.5";
+const DAY = 864e5, APP = "onde-passa", VER = "3.6";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -539,17 +540,21 @@ function screens() {
 }
 
 /* ---------- em alta: ranking semanal do TMDB (mundial), com onde assistir no Brasil ---------- */
-let trend = load("trend", {}), trendMine = load("tmine", false), trendNew = load("tnew", false), trendErr = ""; const trending = new Set(); // trend: {film|tv: {at, l: [{r, c}]}}
-async function loadTrend(a) {
-  const old = trend[a]; if (trending.has(a) || demo || (old && Date.now() - old.at < DAY / 2)) return;
+let trend = load("trend", {}), trendMine = load("tmine", false), trendNew = load("tnew", false), trendAge = load("tage", ""), trendErr = ""; const trending = new Set(), TP = 5; // trend: {film|tv: {at, p, l: [{r, n, c, ok, bad}]}}
+// trendAge: "" ou quantos anos para trás. O que acabou de ser adicionado continua à vista, para desfazer
+const trendFits = x => (trendAge === "" || x.r.y >= new Date().getFullYear() - trendAge) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)));
+const trendTodo = a => (trend[a]?.l || []).find(x => !x.ok && !(Date.now() - x.bad < 3e5) && trendFits(x)); // com falha, tenta de novo só depois de 5 min
+async function loadTrend(a) { // lista inteira de uma vez; serviços, só do que passa nos filtros
+  const old = trend[a], stale = !old || old.p !== TP || Date.now() - old.at > DAY / 2; if (trending.has(a) || demo || (!stale && !trendTodo(a))) return;
   trending.add(a); trendErr = ""; let t = 0;
   try {
-    const pages = await Promise.all([1, 2].map(page => tmdb(`/trending/${a === "film" ? "movie" : "tv"}/week`, { page }))), seen = new Set();
-    const l = pages.flatMap(p => pick((p?.results || []).map(x => ({ ...x, media_type: a === "film" ? "movie" : "tv" })))).filter(r => !seen.has(r.tid) && seen.add(r.tid)).map((r, n) => ({ r, n: n + 1, c: old?.l.find(x => x.r.tid === r.tid)?.c }));
-    trend[a] = { at: 0, l }; draw();
-    const todo = [...l]; let fails = 0;
-    await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const x = todo.shift(); try { const c = await facts(x.r.film, x.r.tid); x.c = c ? { on: c.on, g: c.g, min: c.min } : { on: [] }; } catch { fails++; } if (Date.now() - t > 1200) { t = Date.now(); if (view === "trend") draw(); } } }));
-    trend[a].at = Date.now() - (fails ? DAY / 2 - 3e5 : 0); save("trend", trend); // com falhas, tenta de novo só depois de 5 min
+    if (stale) {
+      const pages = await Promise.all(Array.from({ length: TP }, (_, n) => tmdb(`/trending/${a === "film" ? "movie" : "tv"}/week`, { page: n + 1 }))), seen = new Set();
+      const l = pages.flatMap(p => pick((p?.results || []).map(x => ({ ...x, media_type: a === "film" ? "movie" : "tv" })))).filter(r => !seen.has(r.tid) && seen.add(r.tid)).map((r, n) => ({ r, n: n + 1, c: old?.l.find(x => x.r.tid === r.tid)?.c }));
+      trend[a] = { at: Date.now(), p: TP, l }; if (view === "trend") draw();
+    }
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; x = trendTodo(a);) { x.bad = Date.now(); try { const c = await facts(x.r.film, x.r.tid); x.c = c ? { on: c.on, g: c.g, min: c.min } : { on: [] }; x.ok = 1; } catch {} if (Date.now() - t > 1200) { t = Date.now(); if (view === "trend") draw(); } } }));
+    save("trend", trend);
   } catch (e) { trendErr = e instanceof TypeError ? "Sem conexão. Toque em Em alta para tentar de novo." : e.message; }
   trending.delete(a); if (view === "trend") draw();
 }
@@ -558,12 +563,17 @@ function trendRow({ r, c, n }) {
   return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}</span></button><button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button></div>`;
 }
 function drawTrend() {
-  const all = trend[area]?.l || [], l = all.filter(x => (!trendMine || x.c?.on.some(o => !off.includes(o.n))) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)))), // o que acabou de ser adicionado continua à vista, para desfazer
-     wait = all.some(x => !x.c) && trending.has(area);
-  $("list").innerHTML = demo ? `<p class="empty">Conecte sua conta para ver o que está em alta.</p>`
-    : (all.length ? `<div class="chips" role="group" aria-label="Filtros" style="padding:0 8px 12px"><button data-tm="mine" aria-pressed="${trendMine}">Nos meus serviços</button><button data-tm="new" aria-pressed="${trendNew}">Novos para mim</button></div><p class="soft" style="padding:0 8px 12px">Os ${area === "film" ? "filmes mais procurados" : "títulos mais procurados"} da semana no mundo.</p>` : "")
-    + (l.length ? l.map(trendRow).join("") : `<p class="empty">${esc(trendErr || (trending.has(area) || !all.length ? "Carregando…" : trendNew ? "Nenhum título em alta passou pelos filtros. Desligue um deles para ver mais." : "Nenhum título em alta está nos seus serviços agora."))}</p>`) + (wait && trendMine && l.length ? `<p class="empty">Consultando os demais…</p>` : "");
+  const all = trend[area]?.l || [], fit = all.filter(trendFits), l = trendMine ? fit.filter(x => x.c?.on.some(o => !off.includes(o.n))) : fit, Y = new Date().getFullYear();
+  if (demo) return void ($("list").innerHTML = `<p class="empty">Conecte sua conta para ver o que está em alta.</p>`);
   if (!trendErr) loadTrend(area);
+  // a barra não é refeita a cada atualização: fecharia o seletor de ano aberto
+  if ($("tl")?.dataset.a !== area) { $("list").innerHTML = `<div class="chips" role="group" aria-label="Filtros" style="padding:0 8px 12px"><button data-tm="new">Novos para mim</button><select id="tage" aria-label="Ano de lançamento"><option value="">Qualquer ano</option>${[0, 1, 2, 3, 5, 10, 20].map(n => `<option value="${n}">${n ? "Desde " + (Y - n) : "Só " + Y}</option>`).join("")}</select><button data-tm="mine">Nos meus serviços</button></div><p class="soft" id="tn" style="padding:0 8px 12px"></p><div id="tl" data-a="${area}"></div>`;
+    $("tage").onchange = e => { const v = e.target.value; save("tage", trendAge = v === "" ? "" : +v); trendErr = ""; draw(); }; }
+  $("tage").value = String(trendAge); $("tage").classList.toggle("on", trendAge !== "");
+  for (const b of $("list").querySelectorAll("[data-tm]")) b.setAttribute("aria-pressed", b.dataset.tm === "mine" ? trendMine : trendNew);
+  const wait = trending.has(area) && (!all.length || fit.some(x => !x.c));
+  $("tn").textContent = all.length ? `${l.length} ${l.length === 1 ? "título" : "títulos"} entre os ${all.length} ${area === "film" ? "filmes" : ""} mais procurados da semana no mundo.`.replace("  ", " ") : "";
+  $("tl").innerHTML = l.map(trendRow).join("") + (trendErr && !l.length ? `<p class="empty">${esc(trendErr)}</p>` : wait && (trendMine || !l.length) ? `<p class="empty">${l.length ? "Consultando os demais…" : "Carregando…"}</p>` : l.length ? "" : `<p class="empty">Nenhum título em alta passou pelos filtros. Escolha um ano mais antigo ou desligue um filtro.</p>`);
 }
 const trendAt = id => trend[area]?.l.find(x => String(x.r.tid) === id)?.r;
 
