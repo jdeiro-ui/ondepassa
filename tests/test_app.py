@@ -71,7 +71,7 @@ def handle(route):
             st["added"]=False; st["act"]+=1; st["rm"]+="x"; return j({"deleted":{"movies":1},**nf},201)
     if u.netloc=="www.omdbapi.com":
         if qs["apikey"][0]!="om": return j({"Response":"False","Error":"Invalid API key!"},401)
-        return j({"Ratings":[{"Source":"Rotten Tomatoes","Value":"91%"}]} if qs["i"][0] in ("tt10","tt0111161") else {"Ratings":[]})
+        return j({"Awards":"Won 2 Primetime Emmys. 24 wins & 1 nomination total","Ratings":[{"Source":"Rotten Tomatoes","Value":"91%"}]} if qs["i"][0] in ("tt10","tt0111161") else {"Ratings":[]})
     if p=="/search/id" and "simkl" in u.netloc: return j([{"type":"tv","ids":{"simkl":77}}])
     if re.match("/(tv|movies|anime)/\\d+$",p) and "simkl" in u.netloc:
         return j({"ids":{"mal":"9"},"ratings":{"simkl":{"rating":7,"votes":1},"mal":{"rating":8.6,"votes":1620000}}} if "/anime/" in p else {"ids":{"imdb":"tt10"},"ratings":{"simkl":{"rating":9.1,"votes":1270},"imdb":{"rating":9.2,"votes":2287000}},"trailers":[] if st.get("notr") else [{"name":"Trailer 1","youtube":"simkltrail","type":"trailer"}]})
@@ -85,12 +85,15 @@ def handle(route):
         if p.startswith("/3/search/tv"): return j({"results":[{"id":300}]})
         if p=="/3/tv/100/season/2/watch/providers": return j({"results":{"BR":pr("HBO Max","HBO Max Amazon Channel")}})
         E=lambda n,d,t="Nome <i>":{"episode_number":n,"name":t,"air_date":d}
+        if p=="/3/tv/100" and "aggregate_credits" in qs.get("append_to_response",[""])[0]: return j({"name":"A","original_name":"A","number_of_seasons":3,"number_of_episodes":28,"status":"Returning Series","created_by":[{"name":"Cria"}],"networks":[{"name":"HBO"}],"aggregate_credits":{"cast":[{"name":"Pouco","roles":[{"character":"P"}],"total_episode_count":2,"order":0},{"name":"Muito","roles":[{"character":"M"}],"total_episode_count":20,"order":5}],"crew":[{"name":"Dirige","jobs":[{"job":"Director","episode_count":9}]}]},"content_ratings":{"results":[{"iso_3166_1":"BR","rating":"L"}]}})
         if p=="/3/tv/100" and "season/2" in qs["append_to_response"][0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
         if p=="/3/tv/510" and "season/3" in qs["append_to_response"][0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
         if p=="/3/tv/100": return j({"last_episode_to_air":{"air_date":D(-7),"season_number":3,"episode_number":1},"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
         if p=="/3/tv/500": return j({"name":"Encerrada","status":"Ended","watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/510": return j({"name":"Com Data","status":"Returning Series","next_episode_to_air":{"air_date":D(1),"season_number":3,"episode_number":1},"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/520": return j({"name":"Sem Data","status":"Returning Series","next_episode_to_air":None,"watch/providers":{"results":{}}})
+        ap=qs.get("append_to_response",[""])[0]
+        if p=="/3/movie/400" and "credits" in ap: return j({"title":"Novo","original_title":"New <x>","release_date":"2026-05-03","runtime":125,"status":"Released","original_language":"en","origin_country":["US"],"revenue":5e8,"budget":0,"credits":{"cast":[{"name":"Dois","character":"B","order":1},{"name":"Um <i>","character":"A","order":0,"profile_path":"/x.jpg"}],"crew":[{"name":"Dira","job":"Director"},{"name":"Rota","job":"Writer"}]},"release_dates":{"results":[{"iso_3166_1":"BR","release_dates":[{"certification":""},{"certification":"14"}]}]}})
         V=lambda k,l,o=True,ty="Trailer":{"site":"YouTube","key":k,"iso_639_1":l,"iso_3166_1":"BR" if l=="pt" else "US","official":o,"type":ty,"published_at":"2020-01-01"}
         if p.endswith("/videos"): return j({"results":st.get("vid",[V("naooficial","pt",False),V("teaserpt01","pt",True,"Teaser"),V("trailerEN1","en"),V("trailerPT1","pt")])})
         if p=="/3/movie/200": return j({"title":"Filme","genres":[],"watch/providers":{"results":{"BR":pr(*st["film_on"],"Netflix Standard with Ads","Telecine Amazon Channel")}}})
@@ -149,6 +152,10 @@ with sync_playwright() as pw:
     pg.click("#rt"); pg.fill("#k3","ruim"); pg.click("#conn"); pg.wait_for_function("document.getElementById('err').textContent.includes('OMDb')"); assert not stored("keys").get("omdb")
     pg.fill("#k3","om"); pg.click("#conn"); pg.wait_for_selector("#dlg",state="hidden"); synced(); assert stored("keys")["omdb"]=="om"
     pg.click("#stage .k"); pg.wait_for_function("document.getElementById('sc').textContent.includes('91%')"); assert pg.get_attribute("#sc a","href")=="https://www.imdb.com/title/tt10/"
+    # elenco, criação, ficha técnica e prêmios, com uma só consulta ao Simkl por título
+    pg.wait_for_selector("#tech dl"); t=pg.inner_text("#cast"); assert "Criação: Cria" in t and t.index("Muito")<t.index("Pouco"), t
+    t=pg.inner_text("#tech"); assert "Livre" in t and "3 temporadas, 28 episódios" in t and "Em andamento" in t and "Dirige" in t and "HBO" in t and "Título original" not in t, t
+    pg.wait_for_selector("#aw .win"); t=pg.inner_text("#aw"); assert "Venceu 2 Emmys" in t and "24 prêmios e 1 indicação no total" in t and pg.get_attribute("#aw a","href").endswith("/tt10/awards/"), t
     pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert t.startswith("7 já lançados, 2 por vir") and "T2 E3" not in t and "T2 E4" in t and "Nome <i>" in t and pg.locator("#eps .ep").count()==5, t
     shot(); pg.click("#more"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==9 and "T3 E2" in t and "Sem data" in t and "Episódio 1" not in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden")
     pg.click("[data-v=plantowatch]"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); pg.wait_for_function("document.getElementById('sc').textContent.includes('MyAnimeList')"); assert "8,6" in pg.inner_text("#sc") and "Sem nota" in pg.inner_text("#sc"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("[data-v=ok]")
@@ -168,6 +175,8 @@ with sync_playwright() as pw:
     pg.click("[data-add='1']"); toast("já viu"); assert not posts("add-to-list")
     st["nf"]=True; pg.click("[data-add='0']"); toast("não reconheceu"); st["nf"]=False
     pg.click("[data-res='0']"); pg.wait_for_selector("#want"); assert "MUBI" in pg.inner_text("#body")
+    pg.wait_for_selector("#tech dl"); t=pg.inner_text("#cast"); assert "Direção: Dira" in t and t.index("Um <i>")<t.index("Dois"), t
+    t=pg.inner_text("#tech").replace("\u00a0"," "); assert "14 anos" in t and "2h 5min" in t and "3 de maio de 2026" in t and "Estados Unidos" in t and "New <x>" in t and "US$ 500 mi" in t and "Orçamento" not in t and "Rota" in t, t
     # trailer: oficial em português; sem oficial, o do Simkl; sem nenhum, busca no YouTube
     tr=lambda t:pg.wait_for_function("t=>document.getElementById('tr')?.textContent.trim()===t",arg=t); href=lambda:pg.get_attribute("#tr","href")
     tr("Ver trailer oficial em português"); assert href().endswith("v=trailerPT1"); pg.wait_for_function("(()=>{const r=document.getElementById('dlg').getBoundingClientRect();return r.top===0&&r.height===innerHeight&&r.width===innerWidth})()"); shot() # ficha em tela cheia

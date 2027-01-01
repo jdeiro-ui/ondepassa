@@ -102,6 +102,9 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .d .pg{background:var(--card);margin:8px 0 0}.d .pg i{background:var(--hot)}
 .tr{gap:10px}.tr svg{width:20px;height:20px;fill:var(--hot)}.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.sc>*{display:block;min-width:0;padding:12px 6px;border-radius:14px;background:var(--card);color:var(--ink);text-align:center;text-decoration:none;font:inherit}.sc b{display:block;font-size:20px;line-height:1.25}.sc small{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--soft)}
 .ep{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ep b{flex:none;min-width:58px}.ep span{flex:1;line-height:1.3;overflow-wrap:anywhere}.ep small{display:block;margin-top:2px;font-size:14px;color:var(--soft)}
+.cs{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px}.cs::-webkit-scrollbar{display:none}.cs>div{flex:none;width:96px}.cs .p{border-radius:14px;align-items:center;justify-content:center}.cs .p b{font-size:26px;padding:0}
+.cs strong{display:block;margin-top:7px;font-size:15px;line-height:1.2}.cs small{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:var(--soft);overflow-wrap:anywhere}
+dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}dt{flex:none;width:118px;color:var(--soft);font-size:15px}dd{flex:1;margin:0;overflow-wrap:anywhere}.win{font-size:19px;font-weight:800}
 .sz{border-bottom:1px solid var(--line)}.sz summary{display:flex;align-items:center;min-height:50px;font-weight:700;cursor:pointer;list-style:none}.sz summary::-webkit-details-marker{display:none}.sz summary span{margin:0 12px 0 auto;font-size:15px;font-weight:500;color:var(--soft)}.sz summary::after{content:"";width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:6px}.sz[open] summary::after{transform:rotate(225deg)}.sz .ep:last-child{border:0}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
 .seg{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--card)}.seg button{flex:1;min-height:44px;border-radius:22px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -154,7 +157,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.9";
+const DAY = 864e5, APP = "onde-passa", VER = "3.0";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -759,14 +762,20 @@ async function omdb(params, key = keys.omdb) {
   if (!r.ok) throw Error("Erro do OMDb (" + r.status + ").");
   return j;
 }
-async function scores(x) { // x: { id, type, film, tid, imdb }
-  const k = [x.id || x.tid, x.type, !!keys.omdb].join("|"), old = scoreSaved.get(k); if (old && Date.now() - old.at < 36e5) return old.v;
+const scoring = new Map(); // notas, trailer e prêmios pedem os mesmos dados ao abrir a ficha: uma consulta só
+function scores(x) {
+  const k = [x.id || x.tid, x.type, !!x.film].join("|");
+  if (!scoring.has(k)) scoring.set(k, readScores(x).finally(() => scoring.delete(k)));
+  return scoring.get(k);
+}
+async function readScores(x) { // x: { id, type, film, tid, imdb }
+  const k = [x.id || x.tid, x.type, !!x.film, !!keys.omdb].join("|"), old = scoreSaved.get(k); if (old && Date.now() - old.at < 36e5) return old.v;
   let { id, type } = x;
   if (!id) { const f = (await simkl("/search/id", { tmdb: x.tid, type: x.film ? "movie" : "show" }))?.[0]; id = f?.ids?.simkl; type = f?.type === "anime" ? "anime" : x.film ? "movies" : "shows"; }
   const d = id ? await simkl(`/${{ shows: "tv", movies: "movies", anime: "anime" }[type]}/${id}`, { extended: "full" }) : {};
   const v = { simkl: d.ratings?.simkl, imdb: d.ratings?.imdb, mal: d.ratings?.mal, tt: d.ids?.imdb || x.imdb || "", malId: d.ids?.mal, tr: (d.trailers || []).filter(t => /trailer/i.test(t.type || t.name)) }; let bad = false;
   if (keys.omdb && v.tt) try {
-    const o = await omdb({ i: v.tt }); v.rt = (o.Ratings || []).find(q => q.Source === "Rotten Tomatoes")?.Value;
+    const o = await omdb({ i: v.tt }); v.rt = (o.Ratings || []).find(q => q.Source === "Rotten Tomatoes")?.Value; v.aw = o.Awards && o.Awards !== "N/A" ? o.Awards : "";
     if (!v.imdb?.rating && +o.imdbRating) v.imdb = { rating: +o.imdbRating, votes: num0(o.imdbVotes) };
   } catch (e) { bad = true; v.rtErr = true; }
   if (!bad) scoreSaved.set(k, { at: Date.now(), v }); return v;
@@ -786,6 +795,51 @@ async function fillScores(x, title) {
   if ($("rt")) $("rt").onclick = () => { settings(); $("k3").scrollIntoView({ block: "center" }); $("k3").focus(); };
 }
 const SC = `<div class="sc" id="sc" aria-label="Notas do público"><div><b>…</b><small>Simkl</small></div><div><b>…</b><small>IMDb</small></div><div><b>…</b><small>Rotten Tomatoes</small></div></div>`;
+/* Elenco, direção e dados técnicos (TMDB); premiações (OMDb, em inglês, traduzidas aqui) */
+const moreSaved = new Map(), CC = new Intl.DisplayNames("pt-BR", { type: "region" }), LN = new Intl.DisplayNames("pt-BR", { type: "language" });
+const nameOf = (d, c) => { try { return d.of(c); } catch { return c; } };
+const full = d => new Date(d + "T12:00").toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+const money = n => "US$ " + new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+async function credits(x) {
+  const k = [x.id || x.tid, !!x.film].join("|"); if (moreSaved.has(k)) return moreSaved.get(k);
+  const id = x.tid || await findId(x), d = id && await tmdb((x.film ? "/movie/" : "/tv/") + id, { append_to_response: x.film ? "credits,release_dates" : "aggregate_credits,content_ratings" }); if (!d) return null;
+  const c = (x.film ? d.credits : d.aggregate_credits) || {}, crew = c.crew || [], uniq = l => [...new Set(l.filter(Boolean))].slice(0, 3);
+  const by = (...jobs) => uniq(x.film ? crew.filter(p => jobs.includes(p.job)).map(p => p.name)
+    : crew.map(p => ({ n: p.name, e: (p.jobs || []).filter(j => jobs.includes(j.job)).reduce((a, j) => a + j.episode_count, 0) })).filter(p => p.e).sort((a, b) => b.e - a.e).map(p => p.n));
+  const br = l => (l || []).find(z => z.iso_3166_1 === "BR"), age = x.film ? br(d.release_dates?.results)?.release_dates.map(z => z.certification).find(Boolean) : br(d.content_ratings?.results)?.rating;
+  const made = uniq((d.created_by || []).map(p => p.name)), dir = by("Director"), pais = (d.origin_country?.length ? d.origin_country : (d.production_countries || []).map(z => z.iso_3166_1)).map(z => nameOf(CC, z));
+  const ST = { Released: "", "Post Production": "Em pós-produção", "In Production": "Em produção", Planned: "Planejado", Rumored: "Apenas rumor", Canceled: x.film ? "Cancelado" : "Cancelada", Ended: "Encerrada", "Returning Series": "Em andamento", Pilot: "Piloto" };
+  const o = { lead: !x.film && made.length ? ["Criação", made] : ["Direção", dir],
+    cast: [...(c.cast || [])].sort((a, b) => x.film ? a.order - b.order : b.total_episode_count - a.total_episode_count || a.order - b.order).slice(0, 15).map(p => ({ n: p.name, c: p.character || p.roles?.[0]?.character || "", p: p.profile_path })),
+    f: [["Classificação", age && (/^L/i.test(age) ? "Livre" : /^\d+$/.test(age) ? age + " anos" : age)], ["Roteiro", x.film && by("Screenplay", "Writer", "Story").join(", ")], ["Direção", !x.film && made.length && dir.join(", ")], ["Trilha sonora", by("Original Music Composer").join(", ")],
+      ["Estreia", (d.release_date || d.first_air_date) && full(d.release_date || d.first_air_date)], ["Duração", x.film && d.runtime && (d.runtime > 59 ? Math.floor(d.runtime / 60) + "h" + (d.runtime % 60 ? " " + d.runtime % 60 + "min" : "") : d.runtime + " min")],
+      ["Tamanho", !x.film && d.number_of_seasons && `${d.number_of_seasons} ${d.number_of_seasons > 1 ? "temporadas" : "temporada"}, ${d.number_of_episodes} ${d.number_of_episodes > 1 ? "episódios" : "episódio"}`], ["Situação", ST[d.status] ?? d.status],
+      ["Canal original", !x.film && uniq((d.networks || []).map(n => n.name)).join(", ")], ["Produção", uniq((d.production_companies || []).map(n => n.name)).join(", ")], ["País", pais.join(", ")], ["Idioma original", d.original_language && nameOf(LN, d.original_language)],
+      ["Título original", (d.original_title || d.original_name) !== (d.title || d.name) && (d.original_title || d.original_name)], ["Orçamento", d.budget > 1e4 && money(d.budget)], ["Bilheteria mundial", d.revenue > 1e4 && money(d.revenue)]].filter(z => z[1]) };
+  moreSaved.set(k, o); return o;
+}
+function prizes(t) { // "Won 2 Oscars. 24 wins & 62 nominations total"
+  const A = [[/Primetime Emmy/i, "Emmy", "Emmys"], [/Emmy/i, "Emmy", "Emmys"], [/Golden Globe/i, "Globo de Ouro", "Globos de Ouro"], [/Oscar/i, "Oscar", "Oscars"], [/BAFTA/i, "BAFTA", "BAFTAs"]];
+  return String(t || "").split(/\.\s*/).filter(Boolean).map(p => {
+    let m = p.match(/^(Won|Nominated for) (\d+) (.+)$/i);
+    if (m) { const a = A.find(z => z[0].test(m[3])), n = +m[2]; return { big: true, t: `${/won/i.test(m[1]) ? "Venceu" : "Indicado a"} ${n} ${a ? a[n > 1 ? 2 : 1] : m[3]}` }; }
+    const w = p.match(/(\d+) wins?/i), i = p.match(/(\d+) nominations?/i); if (!w && !i) return { t: p };
+    return { t: [w && `${w[1]} ${+w[1] > 1 ? "prêmios" : "prêmio"}`, i && `${i[1]} ${+i[1] > 1 ? "indicações" : "indicação"}`].filter(Boolean).join(" e ") + " no total" };
+  });
+}
+const CAST = `<div id="cast"></div>`, MORE = `<div id="aw"></div><div id="tech"></div>`;
+async function fillMore(x) {
+  const c = $("cast"), t = $("tech"), a = $("aw"); if (!c) return;
+  const prize = async () => {
+    const v = demo ? { aw: "Won 2 Oscars. 24 wins & 62 nominations total" } : await scores(x).catch(() => ({})), l = prizes(v.aw); if (!a.isConnected || (!l.length && !v.tt)) return;
+    a.innerHTML = `<h3>Premiações</h3>${l.map(z => z.big ? `<p class="win">${esc(z.t)}</p>` : `<p>${esc(z.t)}</p>`).join("") || `<p class="soft">${keys.omdb ? (v.rtErr ? "Não consegui consultar agora." : "Nenhuma premiação registrada.") : "Para ver aqui, ative a chave do OMDb em Ajustes."}</p>`}${v.tt ? `<div class="acts" style="margin-top:10px"><a class="btn alt" target="_blank" rel="noopener" href="https://www.imdb.com/title/${esc(v.tt)}/awards/">Ver todas no IMDb</a></div>` : ""}`;
+  };
+  prize();
+  const o = demo ? { lead: ["Direção", ["Pessoa Fictícia"]], cast: [{ n: "Atriz Fictícia", c: "Protagonista" }, { n: "Ator Fictício", c: "Antagonista" }, { n: "Outra Pessoa", c: "Vizinha" }], f: [["Classificação", "14 anos"], ["País", "Brasil"]] } : await credits(x).catch(() => null);
+  if (!o || !c.isConnected) return;
+  c.innerHTML = (o.lead[1].length ? `<p><strong>${o.lead[0]}:</strong> ${esc(o.lead[1].join(", "))}</p>` : "") + (o.cast.length ? `<h3>Elenco principal</h3><div class="cs" tabindex="0" role="group" aria-label="Elenco principal">${o.cast.map((p, n) => `<div>${pic(p.n.split(" ").map(z => z[0]).slice(0, 2).join(""), p.p && "https://image.tmdb.org/t/p/w185" + p.p, n)}<strong>${esc(p.n)}</strong><small>${esc(p.c)}</small></div>`).join("")}</div>` : "");
+  t.innerHTML = o.f.length ? `<h3>Ficha técnica</h3><dl>${o.f.map(([n, v]) => `<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
+}
 /* Trailer de filme: oficial em português, depois em outro idioma; sem nenhum, o do Simkl e por fim a busca do YouTube */
 async function trailer(x) {
   const id = x.tid || await findId(x), ok = k => /^[\w-]{6,20}$/.test(k || "");
@@ -842,15 +896,15 @@ function detail(i) {
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
   ${old ? `<p><strong>${LISTS[i.status] || "No seu Simkl"}${i.last ? ": " + esc(day(local(new Date(i.last)))) : ""}</strong>${!i.film && i.seen ? ` <span class="soft">(${i.seen} ${i.seen > 1 ? "episódios" : "episódio"})</span>` : ""}</p>` : ""}
-  ${where(c, on(i), season(i))}
+  ${where(c, on(i), season(i))}${CAST}
   ${i.film || old ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
   ${!i.film && i.seen ? `<h3>Episódios vistos</h3><div id="seps"><button class="btn alt" id="showseen" style="width:100%">Ver ${i.seen > 1 ? "os " + i.seen + " episódios vistos" : "o episódio visto"}</button></div>` : ""}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
-  ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}${undoable(i) ? `<button class="btn alt" id="undo">${i.film ? "Desmarcar como visto" : "Desmarcar " + esc(ep(i.lw))}</button>` : ""}</div>`);
+  ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}${undoable(i) ? `<button class="btn alt" id="undo">${i.film ? "Desmarcar como visto" : "Desmarcar " + esc(ep(i.lw))}</button>` : ""}</div>${MORE}`);
   if (old && !demo && !info[i.id]) late(i);
   if ($("showseen")) $("showseen").onclick = () => fillSeen(i);
   if ($("undo")) $("undo").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = i.film ? "Confirmar: tirar do histórico" : "Confirmar: não vi " + ep(i.lw); return; } b.disabled = true; if (await undo(i)) dlg.close(); else b.disabled = false; };
-  fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
+  fillMore({ ...i, tid: c.tid }); fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
   if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
@@ -861,9 +915,9 @@ async function preview(r) { // título que ainda não está na lista
   let c; try { c = await facts(r.film, r.tid); } catch (e) { if ($("body").firstChild === me) open(`${hero("", r.t, "")}<p>${esc(e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message)}</p>`); return; }
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid };
-  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}
-  <div class="acts"><button class="btn" id="want">Quero ver</button></div>`);
-  fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
+  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
+  <div class="acts"><button class="btn" id="want">Quero ver</button></div>${MORE}`);
+  fillMore({ film: r.film, tid: r.tid }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
 
