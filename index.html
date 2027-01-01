@@ -37,7 +37,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);font-size:15px;font-weight:600}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #nav{position:fixed;inset:auto 0 0;z-index:4;display:flex;max-width:720px;margin:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 #nav button{flex:1;min-height:56px;display:grid;place-items:center;align-content:center;gap:3px;border-radius:16px;font-size:14px;font-weight:600;color:var(--soft)}#nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#nav [aria-pressed=true]{color:var(--hot);font-weight:800}
-.hs{padding:10px 20px 0}#hlist{padding:10px 12px 0}.mo{font-size:19px;padding:20px 8px 8px}.ck b{font-size:19px}
+.hs{padding:10px 20px 0}#list:empty{display:none}#hlist{padding:10px 12px 0}.mo{font-size:19px;padding:20px 8px 8px}.ck b{font-size:19px}
 #list{padding:16px 12px 0}#list>.seg{margin:0 8px 14px}
 .mini i{display:flex;gap:4px;margin:0 auto 0 12px}.mini .p{width:28px;border-radius:5px}.mini .p b{display:none}
 .eh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px;font-size:15px;color:var(--soft)}.eh button{flex:none;min-height:44px;font-weight:600;color:var(--ink);text-align:right}
@@ -157,7 +157,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.0";
+const DAY = 864e5, APP = "onde-passa", VER = "3.1";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -467,7 +467,7 @@ const active = id => items.find(x => String(x.id) === String(id)), byId = id => 
 const LISTS = { watching: "Assistindo", plantowatch: "Quero ver", hold: "Em pausa", completed: "Já visto", dropped: "Abandonado" };
 
 // Séries: "Para ver" só mostra o que já tem episódio lançado. Filmes: "Disponíveis agora" ou "Sem streaming"
-const TABS = { tv: [["watching", "Para ver"], ["ok", "Em dia"], ["plantowatch", "Quero começar"], ["hold", "Em pausa"]], film: [["can", "Disponíveis agora"], ["wait", "Sem streaming"]], seen: [] };
+const TABS = { tv: [["watching", "Para ver"], ["ok", "Em dia"], ["plantowatch", "Quero começar"], ["hold", "Em pausa"]], film: [["can", "Disponíveis agora"], ["wait", "Sem streaming"], ["done", "Já vi"]], seen: [] };
 const inTab = () => area === "film" ? items.filter(i => i.film && (view === "can") === (!info[i.id] || on(i).length > 0)) : items.filter(i => !i.film && (view === "ok" ? caught(i) : i.status === view && (view !== "watching" || i.next)));
 const soon = i => { const n = info[i.id]?.nx; return n && new Date(n.d + "T23:59:59") >= new Date() ? n : null; };
 const day = d => { const t = new Date(d + "T12:00"), n = Math.round((t - new Date().setHours(12, 0, 0, 0)) / DAY);
@@ -510,14 +510,14 @@ function draw() {
   $("demot").innerHTML = `<strong>Demonstração com títulos fictícios.</strong> ${user ? "Falta conectar o Simkl para ver a sua lista." : "Entre para ver a sua lista do Simkl."}`;
   $("tip").hidden = demo || !!user || !!load("uid", "") || load("notip", false);
   for (const b of $("nav").children) b.setAttribute("aria-pressed", b.dataset.area === area);
-  for (const k of ["find", "newsrow", "tabs"]) $(k).hidden = area === "seen"; $("seen").hidden = area !== "seen";
+  for (const k of ["find", "newsrow", "tabs"]) $(k).hidden = area === "seen"; $("seen").hidden = !hist(); $("hq").placeholder = view === "done" ? "Buscar nos filmes que já vi" : "Buscar no que já vi"; $("hq").setAttribute("aria-label", $("hq").placeholder);
   if ($("tabs").dataset.a !== area) { $("tabs").dataset.a = area; $("tabs").innerHTML = TABS[area].map(([v, n]) => `<button data-v="${v}">${n}</button>`).join(""); }
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === view);
   const nw = freshNews(), x = $("newsrow").querySelector(".scr")?.scrollLeft || 0;
   $("newsrow").innerHTML = lay === "ep" ? (nw.length ? `<button class="sec mini" data-go="news">Novidades<i>${nw.slice(0, 3).map(n => poster(n.i, 92)).join("")}</i><span>Ver ${nw.length}</span></button>` : "") : nw.length ? `<button class="sec" data-go="news">Novidades<span>Ver todas</span></button><div class="scr">${nw.slice(0, 12).map(n => `<button class="nw" data-id="${esc(n.i.id)}">${poster(n.i, 185)}<span>${esc(n.s[0])}</span></button>`).join("")}</div>`
     : items.length ? `<h2 class="sec">Novidades</h2><p class="hint">Quando um título da sua lista entrar em um streaming, ele aparece aqui.</p>` : "";
   if (x) $("newsrow").querySelector(".scr").scrollLeft = x;
-  if (area === "seen") { $("kinds").hidden = true; $("list").innerHTML = ""; drawSeen(); return screens(); }
+  if (hist()) { $("kinds").hidden = true; $("list").innerHTML = ""; drawSeen(); return screens(); }
   $("hlist").innerHTML = "";
   const tab = inTab(), ks = area === "film" ? [] : KINDS.filter(([k]) => !k || tab.some(i => isK(i, k)));
   if (kind && !ks.some(([k]) => k === kind)) kind = "";
@@ -537,12 +537,13 @@ function screens() {
 }
 
 /* ---------- já vi ---------- */
+const hist = () => area === "seen" || view === "done", kindNow = () => view === "done" ? "film" : hk; // "Já vi" geral ou só de filmes
 let hk = "", hf = "", hsort = "new", hterm = "", hmax = 60, hfound = new Set(), htimer;
 const when = i => i.last || i.rated || i.added || "";
 function seenList() {
   const t = plain(hterm);
   return [...Object.values(past), ...items.filter(i => !i.film && i.seen > 0 && (i.status === "watching" || i.status === "hold"))]
-    .filter(i => (hf === "drop") === (i.status === "dropped") && (hf !== "norate" || !i.rate) && (!hk || i.film === (hk === "film")) && (!t || plain(name(i) + " " + i.title).includes(t) || (i.tmdb && hfound.has(key(i.film, i.tmdb)))))
+    .filter(i => (hf === "drop") === (i.status === "dropped") && (hf !== "norate" || !i.rate) && (!kindNow() || i.film === (kindNow() === "film")) && (!t || plain(name(i) + " " + i.title).includes(t) || (i.tmdb && hfound.has(key(i.film, i.tmdb)))))
     .sort((a, b) => (hsort === "rate" ? b.rate - a.rate : 0) || when(b).localeCompare(when(a)));
 }
 function seenRow(i) {
@@ -550,7 +551,7 @@ function seenRow(i) {
   return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en">${esc([i.film ? "Filme" : i.type === "anime" ? "Anime" : "Série", i.film ? i.year : e].filter(Boolean).join(", "))}</span>${ACTIVE.includes(i.status) ? `<span class="ps"><span class="pl no">${i.status === "hold" ? "Em pausa" : "Assistindo"}</span></span>` : ""}${i.last ? `<small>${i.film ? "Visto: " : "Último episódio: "}${esc(day(local(new Date(d))))}</small>` : ""}</span></button><button class="ck" data-rate="${esc(i.id)}" aria-label="${i.rate ? `Sua nota: ${i.rate}. Mudar` : "Dar nota"} para ${esc(name(i))}">${i.rate ? `<b>${i.rate}</b>` : "Nota"}</button></div>`;
 }
 function drawSeen() {
-  $("hchips").innerHTML = [["k", "", "Tudo"], ["k", "film", "Filmes"], ["k", "tv", "Séries"], ["f", "norate", "Sem nota"], ["f", "drop", "Abandonados"]].map(([g, v, n]) => `<button data-h="${g}${v}" aria-pressed="${g === "f" ? hf === v : v ? hk === v : !hk && !hf}">${n}</button>`).join("");
+  $("hchips").innerHTML = [["k", "", "Tudo"], ["k", "film", "Filmes"], ["k", "tv", "Séries"], ["f", "norate", "Sem nota"], ["f", "drop", "Abandonados"]].filter(([g, v]) => view !== "done" || g === "f" || !v).map(([g, v, n]) => `<button data-h="${g}${v}" aria-pressed="${g === "f" ? hf === v : v ? hk === v : !(view !== "done" && hk) && !hf}">${n}</button>`).join("");
   const l = seenList(), cut = l.slice(0, hmax); let head = null;
   const title = i => { if (hsort === "rate") return i.rate ? "Nota " + i.rate : "Sem nota"; const d = when(i); if (!d) return "Sem data"; const m = new Date(d).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return m[0].toUpperCase() + m.slice(1); };
   $("hlist").innerHTML = l.length ? `<div class="eh"><span>${l.length} ${l.length > 1 ? "títulos" : "título"}</span><button data-h="s">Ordem: ${hsort === "rate" ? "melhores notas" : "mais recentes"}</button></div>`
@@ -563,7 +564,7 @@ async function names(l) { // títulos e cartazes em português, só dos que est�
   if (naming || demo) return; const todo = l.filter(i => !info[i.id]?.t && !pt[i.id] && i.tmdb && !unnamed.has(i.id)); if (!todo.length) return;
   naming = true;
   await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const i = todo.shift(); try { const d = await tmdb((i.film ? "/movie/" : "/tv/") + i.tmdb); pt[i.id] = d ? { t: d.title || d.name, img: d.poster_path } : {}; } catch { unnamed.add(i.id); } } }));
-  naming = false; save("pt", pt); if (area === "seen") draw();
+  naming = false; save("pt", pt); if (hist()) draw();
 }
 function seekSeen() { // o título guardado pode estar em inglês: o TMDB encontra pelo nome em português
   clearTimeout(htimer); hfound = new Set(); hmax = 60; draw(); const t = hterm; if (t.length < 2 || demo) return;
@@ -597,7 +598,8 @@ function setArea(a) {
   if (a === "tv" && history.state?.area) return history.back(); // o botão voltar também leva a Séries
   history[area === "tv" ? "pushState" : "replaceState"]({ area: a }, ""); enter(a); show();
 }
-function enter(a) { if (a === area) return; area = a; view = a === "film" ? "can" : "watching"; kind = ""; scrollTo(0, 0); }
+function clearSeen() { hk = hf = hterm = $("hq").value = ""; hmax = 60; hfound = new Set(); }
+function enter(a) { if (a === area) return; clearSeen(); area = a; view = a === "film" ? "can" : "watching"; kind = ""; scrollTo(0, 0); }
 function go(s) { history.pushState(area === "tv" ? s : { ...s, area }, ""); pos = 0; gridOn = false; $("stage").textContent = ""; cards.clear(); show(s); }
 const back = () => { if (history.state?.to) history.back(); else show(); };
 addEventListener("popstate", e => { enter(e.state?.area || "tv"); show(e.state?.to ? e.state : null); });
@@ -1029,7 +1031,7 @@ function startDemo() {
 }
 
 /* ---------- eventos ---------- */
-$("tabs").onclick = e => { const v = e.target.dataset.v; if (v) { view = v; draw(); } };
+$("tabs").onclick = e => { const v = e.target.dataset.v; if (v) { view = v; clearSeen(); draw(); } };
 $("kinds").onclick = e => { const b = e.target.closest("button"); if (b) { kind = b.dataset.k; draw(); } };
 $("nchips").onclick = e => { const b = e.target.closest("button"); if (b) { nsvc = b.dataset.n; drawNews(); } };
 $("hq").oninput = e => { hterm = e.target.value.trim(); seekSeen(); };

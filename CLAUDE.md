@@ -8,7 +8,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Login e leitura da lista já funcionaram com contas reais. Gravações (visto, nota, adicionar, retirar) só foram testadas com APIs simuladas.
 
 ## Telas
-- Três áreas na barra de baixo: Séries (Para ver, Em dia, Quero começar, Em pausa), Filmes (Disponíveis agora, Sem streaming) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
+- Três áreas na barra de baixo: Séries (Para ver, Em dia, Quero começar, Em pausa), Filmes (Disponíveis agora, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
 - "Por serviço" é a "carteira", um cartão por serviço; "Lista"/"Por episódio" mostra o serviço por extenso em cada linha.
 - Já vi: `past` guarda o título completo de concluídos e abandonados; séries em andamento com episódio visto também entram. Títulos em português vêm de `pt`, só para o que está na tela.
 - Episódios vistos (`eps`): só quando a pessoa toca no botão. Uma leitura completa por lista (`/sync/all-items/{tipo}/{status}` com `extended=full`), guardada, e depois só `date_from`. Nunca usar `/sync/watched`: proibido para apps que sincronizam a lista.

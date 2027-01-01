@@ -118,7 +118,8 @@ with sync_playwright() as pw:
     shot(); pg.click(".er .ck"); assert pg.inner_text(".er .ck")=="Já vi?"; pg.click("[data-sort]"); assert "faltam menos" in pg.inner_text(".eh"); pg.click("[data-sort]"); pg.click("[data-lay=svc]"); assert pg.locator(".er").count()==0
     # áreas: filmes separados de séries, histórico, e o botão voltar leva a Séries
     pg.click("[data-area=film]"); t=pg.inner_text("#list"); assert "Netflix" in t and not pg.locator("[data-v=ok]").count(); pg.click("[data-lay=ep]"); shot(); t=pg.inner_text("#list"); assert "Noite sem Lua" in t and "Protocolo" not in t and "Ferrugem" not in t
-    pg.click("[data-v=wait]"); assert "Ferrugem" in pg.inner_text("#list") and pg.locator(".er").count()==1; pg.click("[data-v=can]"); pg.click("[data-lay=svc]")
+    pg.click("[data-v=wait]"); assert "Ferrugem" in pg.inner_text("#list") and pg.locator(".er").count()==1; pg.click("[data-v=done]"); shot(); t=pg.inner_text("#hlist"); assert "O Farol de Vidro" in t and "Meia-Volta" in t and "Cidade" not in t and pg.is_visible("#find") and not pg.locator("[data-h=ktv]").count()
+    pg.click("[data-h=fnorate]"); assert pg.locator("#hlist .er").count()==1; pg.click("[data-v=can]"); assert pg.is_hidden("#seen"); pg.click("[data-lay=svc]")
     pg.click("[data-area=seen]"); shot(); t=pg.inner_text("#hlist"); assert t.index("O Farol de Vidro")<t.index("Meia-Volta") and "Assistindo" in t and pg.is_hidden("#find")
     pg.click("[data-h=ffilm]") if pg.locator("[data-h=ffilm]").count() else pg.click("[data-h=kfilm]"); assert pg.locator("#hlist .er").count()==2; pg.click("[data-h=fnorate]"); assert "Meia-Volta" in pg.inner_text("#hlist") and pg.locator("#hlist .er").count()==1
     pg.click("[data-h=k]"); pg.click("[data-h=s]"); assert pg.inner_text("#hlist .mo >> nth=0")=="Nota 10"; pg.click("[data-h=s]"); pg.fill("#hq","submersa"); assert pg.locator("#hlist .er").count()==1; pg.fill("#hq","")
@@ -135,7 +136,7 @@ with sync_playwright() as pw:
     # conectar
     pg.wait_for_timeout(200); pg.click("#go"); shot(); pg.fill("#k1","cid"); pg.fill("#k2","tk"); pg.click("#conn"); pg.wait_for_selector(".code"); shot(); synced()
     assert "HBO Max" in pg.inner_text("#list") and "canal" not in pg.inner_text("#list").lower()
-    pg.click("[data-v=plantowatch]"); assert "Sem streaming" in pg.inner_text("#list"); pg.click("[data-area=film]"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t; shot(); pg.click("[data-area=tv]")
+    pg.click("[data-v=plantowatch]"); assert "Sem streaming" in pg.inner_text("#list"); pg.click("[data-area=film]"); pg.click("[data-v=done]"); pg.wait_for_selector("#hlist .er"); assert pg.locator("#hlist .er").count()==2; pg.click("[data-v=can]"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t; shot(); pg.click("[data-area=tv]")
     assert not pg.locator("#newsrow .nw").count(), "primeira leitura não gera novidade"
     pg.wait_for_function("!document.querySelector('img')") # imagem que falha não pode ficar na tela
     # por episódio, dados reais: datas do Simkl (T2 E4..E10 + T3 E1..E2 = 9)
