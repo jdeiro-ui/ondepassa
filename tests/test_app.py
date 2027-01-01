@@ -45,6 +45,9 @@ def handle(route):
         if p=="/sync/activities": return j({"all":T(st["act"]),"tv_shows":{"removed_from_list":st["rm"],"rated_at":st["rated"]}})
         mv={"status":"plantowatch","added_to_watchlist_at":"2026-01-01T00:00:00Z","movie":{"title":"Film","year":2020,"ids":{"simkl":20,"imdb":"tt1"}}}
         done={"status":"completed","last_watched_at":"2026-11-20T12:00:00Z","user_rating":None,"movie":{"title":"Done","year":2001,"ids":{"simkl":21,"tmdb":"5"}}}
+        if "episode_watched_at" in u.query: # T2 com datas; 2 episódios a menos que o total, marcados de uma vez
+            assert qs["extended"]==["full"] and qs["include_all_episodes"]==["original"]
+            n=st["ep"]-1; return j({"shows":[{**show(),"seasons":[{"number":1,"episodes":[{"number":k,"watched_at":"2026-01-02T12:00:00Z"} for k in range(1,7)]},{"number":2,"episodes":[{"number":k,"watched_at":"2026-11-0%dT12:00:00Z"%k} for k in range(1,n+1)]}]}]})
         if p=="/sync/all-items/shows": return j({"shows":[show(),OK(50,"Fim"),OK(51,"Volta"),OK(52,"Talvez")]})
         if p=="/sync/all-items/movies": return j({"movies":([] if st.get("undone") else [done,{"status":"completed","last_watched_at":"2026-10-02T12:00:00Z","user_rating":9,"movie":{"title":"Older","year":1999,"ids":{"simkl":22,"tmdb":"700"}}}])+([] if st["gone"] else [mv])+([NEW] if st["added"] else [])})
         if p=="/sync/all-items/anime": return j({"anime":[{"status":"plantowatch","anime_type":"tv","next_to_watch":"E01","show":{"title":"Ani","year":1998,"ids":{"simkl":30}}}]})
@@ -184,8 +187,15 @@ with sync_playwright() as pw:
     pg.click("[data-area=seen]"); pg.wait_for_selector("#hlist .er"); t=pg.inner_text("#hlist"); assert "Older" in t and "Novembro de 2026" in t and "Outubro de 2026" in t, t
     pg.click("[data-h=fnorate]"); assert "Older" not in pg.inner_text("#hlist"); pg.click("[data-h=k]"); shot()
     k=len(posts("/sync/ratings")); pg.click("[data-rate='21']"); pg.click("[data-g='7']"); pg.click("#keep"); toast("Nota 7"); assert posts("/sync/ratings")[k:]==[{"movies":[{"rating":7,"ids":{"simkl":21}}]}] and stored("past")["21"]["rate"]==7
+    # episódios vistos: baixa a lista uma vez, guarda, e depois só pede o que mudou
+    full=lambda:[l for l in log if "episode_watched_at" in l[2]]; pg.click("#hlist [data-id='10']"); assert not full(); pg.click("#showseen"); pg.wait_for_selector("#seps .ep"); t=pg.inner_text("#seps")
+    assert "Temporada 2" in t and "T2 E4" in t and "Visto: 4 de nov." in t and "T1 E6" not in t and "sem data própria" in t, t
+    pg.click("#seps summary >> nth=1"); assert "T1 E6" in pg.inner_text("#seps"); pg.wait_for_function("document.getElementById('seps').textContent.includes('Nome <i>')"); shot(); pg.click("#close")
+    assert len(full())==1 and full()[0][1].endswith("/sync/all-items/shows/watching") and not [l for l in log if "/sync/watched" in l[1]]
+    pg.reload(); pg.click("#hlist [data-id='10']"); pg.click("#showseen"); pg.wait_for_selector("#seps .ep"); assert len(full())==1; pg.click("#close")
     k=len(posts("history/remove")); pg.click("#hlist [data-id='10']"); pg.click("#undo"); assert len(posts("history/remove"))==k; pg.click("#undo"); toast("desmarcado")
     assert posts("history/remove")[k:]==[{"shows":[{"ids":{"simkl":10},"seasons":[{"number":2,"episodes":[{"number":4}]}]}]}]; pg.wait_for_timeout(1500); synced()
+    pg.click("#hlist [data-id='10']"); pg.click("#showseen"); pg.wait_for_selector("#seps .ep"); assert "T2 E4" not in pg.inner_text("#seps") and "date_from" in full()[-1][2] and len(full())==2; pg.click("#close")
     pg.click("#hlist [data-id='21']"); pg.wait_for_timeout(500); pg.click("#undo"); pg.click("#undo"); toast("Retirado do seu hist"); assert posts("history/remove")[-1]=={"movies":[{"ids":{"simkl":21}}]}; pg.wait_for_timeout(1500); synced(); assert "21" not in stored("past")
     pg.click("[data-area=tv]")
     # visto direto no Simkl: o app pede a nota ao sincronizar

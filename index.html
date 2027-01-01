@@ -102,6 +102,7 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .d .pg{background:var(--card);margin:8px 0 0}.d .pg i{background:var(--hot)}
 .tr{gap:10px}.tr svg{width:20px;height:20px;fill:var(--hot)}.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.sc>*{display:block;min-width:0;padding:12px 6px;border-radius:14px;background:var(--card);color:var(--ink);text-align:center;text-decoration:none;font:inherit}.sc b{display:block;font-size:20px;line-height:1.25}.sc small{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--soft)}
 .ep{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ep b{flex:none;min-width:58px}.ep span{flex:1;line-height:1.3;overflow-wrap:anywhere}.ep small{display:block;margin-top:2px;font-size:14px;color:var(--soft)}
+.sz{border-bottom:1px solid var(--line)}.sz summary{display:flex;align-items:center;min-height:50px;font-weight:700;cursor:pointer;list-style:none}.sz summary::-webkit-details-marker{display:none}.sz summary span{margin:0 12px 0 auto;font-size:15px;font-weight:500;color:var(--soft)}.sz summary::after{content:"";width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:6px}.sz[open] summary::after{transform:rotate(225deg)}.sz .ep:last-child{border:0}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
 .seg{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--card)}.seg button{flex:1;min-height:44px;border-radius:22px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .ns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:20px}.ns button{min-height:54px;border-radius:14px;background:var(--card);font-size:21px;font-weight:800}.ns [aria-pressed=true]{background:var(--hot);color:var(--hotink)}
@@ -153,7 +154,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.8";
+const DAY = 864e5, APP = "onde-passa", VER = "2.9";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -168,6 +169,8 @@ let past = load("v", 0) === DATA ? load("past", {}) : {}; // concluídos e aband
 let pt = load("pt", {});              // título e cartaz em português dos já vistos: id -> {t, img}
 let snap = load("v", 0) === DATA ? load("snap", null) : null; // último /sync/activities
 let info = load("info", {});          // cache TMDB
+const noEps = () => ({ at: "", b: {}, m: {} });
+let eps = load("eps", noEps());       // episódios vistos: m = id -> [[temporada, episódio, momento]]; b = listas já baixadas; at = até quando
 let news = load("news", []);          // {id, s, at}: título da lista que entrou em um serviço
 let off = load("off", []);            // serviços desligados
 let lastSync = load("last", 0);
@@ -197,7 +200,7 @@ const flush = () => flushing = flushing.catch(() => {}).then(async () => {
 });
 function push(...f) { if (!load("uid", "")) return; dirty = [...new Set([...dirty, ...f])]; save("dirty", dirty); flush().catch(() => {}); }
 function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} } }
-const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt"];
+const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps"];
 async function adopt(u) { // junta o que está neste navegador com o que está na conta
   const was = load("uid", "");
   if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); }
@@ -208,7 +211,7 @@ async function adopt(u) { // junta o que está neste navegador com o que está n
   if (first && token?.refresh !== c.token?.refresh) { snap = null; items = []; }  // pode ser outra conta do Simkl
   keys = c.keys || keys; off = c.off || []; token = c.token || null;
   save("keys", keys); save("off", off); save("token", token);
-  if (token && demo) { demo = false; items = []; info = {}; snap = null; past = {}; news = []; lastSync = 0; }
+  if (token && demo) { demo = false; items = []; info = {}; snap = null; past = {}; eps = noEps(); news = []; lastSync = 0; }
   else if (!token && !demo) { wipe(LISTA); startDemo(); }
 }
 const gmsg = e => ({ "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": "", "auth/user-cancelled": "", "auth/popup-blocked": "A janela do Google não abriu. Toque de novo. Se continuar, permita pop-ups para este site.",
@@ -311,7 +314,7 @@ let pulling = Promise.resolve();
 const pull = () => pulling = pulling.catch(() => {}).then(doPull); // nunca duas leituras ao mesmo tempo
 async function doPull() {
   const act = await simkl("/sync/activities"), old = new Map(items.map(i => [i.id, i])); // sempre antes da leitura
-  let got = [];
+  let got = []; if (!snap?.all) { eps = noEps(); wipe(["eps"]); }
   if (!snap?.all || stamp(act, "removed_from_list") !== stamp(snap, "removed_from_list")) { // primeira vez, ou algo foi removido da lista
     for (const t of ["shows", "movies", "anime"]) got.push(...rows(await simkl("/sync/all-items/" + t)));
     items = []; past = {};
@@ -799,9 +802,38 @@ async function fillTrailer(x, title, year) {
   b.lastChild.textContent = r ? r.t : "Buscar trailer no YouTube";
 }
 const TR = `<div class="acts"><a class="btn alt tr" id="tr" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Procurando trailer…</span></a></div>`;
+/* Episódios vistos. Baixa uma vez cada lista (ex.: séries concluídas) e depois só o que mudou.
+   Não usar /sync/watched: o Simkl proíbe para apps que já sincronizam a lista e pode suspender a chave */
+const EPQ = { extended: "full", episode_watched_at: "yes", include_all_episodes: "original" };
+let epq = Promise.resolve();
+const seenEps = i => epq = epq.catch(() => {}).then(async () => {
+  if (demo) return Array.from({ length: i.seen }, (_, n) => [1 + Math.floor(n / 8), n % 8 + 1, Date.now() - (i.seen - n) * 3 * DAY]);
+  const put = res => { for (const t of ["shows", "anime"]) for (const x of res?.[t] || []) { const m = x.show || x.anime || x.movie; if (!m?.ids) continue;
+    eps.m[m.ids.simkl ?? m.ids.simkl_id] = (x.seasons || []).flatMap(z => (z.episodes || []).map(e => [z.number ?? 1, e.number ?? e.episode, Date.parse(e.watched_at || e.last_watched_at) || 0])); } };
+  const now = snap?.all || "", b = i.type + "/" + i.status;
+  if (eps.at && eps.at !== now) { put(await simkl("/sync/all-items", { ...EPQ, date_from: eps.at })); eps.at = now; }
+  if (!eps.b[b] && !(i.id in eps.m)) { put(await simkl("/sync/all-items/" + b, EPQ)); eps.b[b] = 1; eps.at ||= now; }
+  save("eps", eps); return eps.m[i.id] || [];
+});
+async function epNames(i, ss) { // só os nomes; sem eles a lista continua útil
+  const m = {}; if (demo) return m;
+  if (i.type === "anime") for (const e of await simkl("/anime/episodes/" + i.id) || []) { if (e.type === "episode") m["1." + e.episode] = e.title; }
+  else { const id = i.tmdb || await findId(i), d = id && await tmdb("/tv/" + id, { append_to_response: ss.slice(0, 20).map(n => "season/" + n).join() }); for (const n of ss) for (const e of d?.["season/" + n]?.episodes || []) m[n + "." + e.episode_number] = e.name; }
+  return m;
+}
+async function fillSeen(i) {
+  const box = $("seps"); box.innerHTML = `<p class="soft">Carregando… Na primeira vez pode demorar um pouco.</p>`;
+  let l; try { l = [...await seenEps(i)]; } catch (e) { if (box.isConnected) box.innerHTML = `<p class="soft">${esc(e instanceof TypeError ? "Sem conexão. Não consegui carregar os episódios." : e.message)}</p>`; return; }
+  const ss = [...new Set(l.map(e => e[0]))].sort((a, b) => b - a), gap = i.seen - l.filter(e => e[0] > 0).length;
+  const paint = nm => { if (!box.isConnected) return; const shut = new Set([...box.querySelectorAll("details:not([open])")].map(d => d.dataset.s)), first = !box.querySelector("details");
+    box.innerHTML = ss.map((n, k) => { const z = l.filter(e => e[0] === n).sort((a, b) => b[1] - a[1]);
+      return `<details class="sz" data-s="${n}" ${first ? (k ? "" : "open") : shut.has(String(n)) ? "" : "open"}><summary>${n ? "Temporada " + n : "Especiais"}<span>${z.length} ${z.length > 1 ? "vistos" : "visto"}</span></summary>${z.map(e => `<div class="ep"><b>T${n} E${e[1]}</b><span>${esc(/^epis[oó]d[ei]o? \d+$/i.test(nm[n + "." + e[1]] || "") ? "" : nm[n + "." + e[1]] || "")}<small>${e[2] > DAY ? "Visto: " + esc(day(local(new Date(e[2])))) : "Sem data"}</small></span></div>`).join("")}</details>`; }).join("")
+      + (gap > 0 ? `<p class="soft">${l.length ? `Mais ${gap} ${gap > 1 ? "episódios vistos" : "episódio visto"} sem data própria` : "O Simkl não guardou a data de cada episódio"}, porque a série foi marcada como vista de uma vez.</p>` : ""); };
+  paint({}); if (ss.length) epNames(i, ss).then(paint).catch(() => {});
+}
 async function late(i) { // já visto: consulta onde assistir só ao abrir
   const me = $("body").firstChild; try { const c = await facts(i.film, await findId(i)); info[i.id] = { ...(c || { miss: 1, on: [] }), at: Date.now(), s: 0 }; } catch { return; }
-  if (dlg.open && $("body").firstChild === me) { const y = dlg.scrollTop; detail(i); dlg.scrollTop = y; }
+  if (dlg.open && $("body").firstChild === me) { const y = dlg.scrollTop, o = $("seps") && !$("showseen"); detail(i); if (o) fillSeen(i); dlg.scrollTop = y; }
 }
 function detail(i) {
   const old = !ACTIVE.includes(i.status);
@@ -812,9 +844,11 @@ function detail(i) {
   ${old ? `<p><strong>${LISTS[i.status] || "No seu Simkl"}${i.last ? ": " + esc(day(local(new Date(i.last)))) : ""}</strong>${!i.film && i.seen ? ` <span class="soft">(${i.seen} ${i.seen > 1 ? "episódios" : "episódio"})</span>` : ""}</p>` : ""}
   ${where(c, on(i), season(i))}
   ${i.film || old ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
+  ${!i.film && i.seen ? `<h3>Episódios vistos</h3><div id="seps"><button class="btn alt" id="showseen" style="width:100%">Ver ${i.seen > 1 ? "os " + i.seen + " episódios vistos" : "o episódio visto"}</button></div>` : ""}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}${undoable(i) ? `<button class="btn alt" id="undo">${i.film ? "Desmarcar como visto" : "Desmarcar " + esc(ep(i.lw))}</button>` : ""}</div>`);
   if (old && !demo && !info[i.id]) late(i);
+  if ($("showseen")) $("showseen").onclick = () => fillSeen(i);
   if ($("undo")) $("undo").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = i.film ? "Confirmar: tirar do histórico" : "Confirmar: não vi " + ep(i.lw); return; } b.disabled = true; if (await undo(i)) dlg.close(); else b.disabled = false; };
   fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
   if ($("eps")) fillEps(i);
@@ -917,7 +951,7 @@ async function pair(j) {
     await sleep(gap); if (me !== pairing) return;
     let r; try { r = await oauth("token", { grant_type: "urn:ietf:params:oauth:grant-type:device_code", client_id: keys.simkl, device_code: j.device_code }); } catch { continue; }
     if (me !== pairing) return;
-    if (r.ok && r.j.access_token) { keepToken(r.j); pairing++; demo = false; items = []; info = {}; snap = null; past = {}; news = []; lastSync = 0; dlg.close(); return sync(); }
+    if (r.ok && r.j.access_token) { keepToken(r.j); pairing++; demo = false; items = []; info = {}; snap = null; past = {}; eps = noEps(); news = []; lastSync = 0; dlg.close(); return sync(); }
     if (r.j.error === "slow_down") gap += 5000;
     else if (r.status < 500 && r.j.error !== "authorization_pending") break;
   }
@@ -926,7 +960,7 @@ async function pair(j) {
 
 /* ---------- demonstração ---------- */
 function startDemo() {
-  demo = true; snap = null; lastSync = 0; items = []; info = {}; past = {}; toRate = [];
+  demo = true; snap = null; lastSync = 0; items = []; info = {}; past = {}; eps = noEps(); toRate = [];
   [["A Última Maré", "shows", "watching", "S02E04", ["Netflix"]], ["Estação Polar", "shows", "watching", "S01E07", ["Apple TV+"]], ["Delegacia 19", "shows", "watching", "S03E01", ["Globoplay", "Prime Video"]], ["Casa de Vidro", "shows", "watching", "S01E03", ["HBO Max"]], ["Os Herdeiros do Sal", "shows", "watching", "S02E09", ["Netflix"]],
    ["Órbita Zero", "movies", "plantowatch", "", ["Prime Video"]], ["O Vizinho do 302", "movies", "plantowatch", "", ["MUBI"]], ["Noite sem Lua", "movies", "plantowatch", "", ["Netflix"]], ["Ferrugem", "movies", "plantowatch", "", []], ["Protocolo Íris", "shows", "plantowatch", "S01E01", ["Disney+"]], ["Trem das Onze e Dez", "movies", "plantowatch", "", ["Prime Video", "Globoplay"]], ["Lâmina de Jade", "anime", "plantowatch", "E01", ["Crunchyroll"]],
    ["Terra Batida", "shows", "hold", "S04E02", ["Paramount+"]], ["Farol do Norte", "shows", "watching", "", ["HBO Max"]], ["Rua Sem Nome", "shows", "watching", "", ["Globoplay"]]]
