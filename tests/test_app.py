@@ -62,7 +62,7 @@ def handle(route):
         return j({"Ratings":[{"Source":"Rotten Tomatoes","Value":"91%"}]} if qs["i"][0] in ("tt10","tt0111161") else {"Ratings":[]})
     if p=="/search/id" and "simkl" in u.netloc: return j([{"type":"tv","ids":{"simkl":77}}])
     if re.match("/(tv|movies|anime)/\\d+$",p) and "simkl" in u.netloc:
-        return j({"ids":{"mal":"9"},"ratings":{"simkl":{"rating":7,"votes":1},"mal":{"rating":8.6,"votes":1620000}}} if "/anime/" in p else {"ids":{"imdb":"tt10"},"ratings":{"simkl":{"rating":9.1,"votes":1270},"imdb":{"rating":9.2,"votes":2287000}}})
+        return j({"ids":{"mal":"9"},"ratings":{"simkl":{"rating":7,"votes":1},"mal":{"rating":8.6,"votes":1620000}}} if "/anime/" in p else {"ids":{"imdb":"tt10"},"ratings":{"simkl":{"rating":9.1,"votes":1270},"imdb":{"rating":9.2,"votes":2287000}},"trailers":[] if st.get("notr") else [{"name":"Trailer 1","youtube":"simkltrail","type":"trailer"}]})
     if u.netloc=="api.themoviedb.org":
         pr=lambda *n:{"link":"https://www.themoviedb.org/x","flatrate":[{"provider_name":x,"logo_path":"/l.png"} for x in n]}
         R=lambda i,t,y,k="movie":{"id":i,"media_type":k,("title" if k=="movie" else "name"):t,("release_date" if k=="movie" else "first_air_date"):f"{y}-01-01"}
@@ -79,6 +79,8 @@ def handle(route):
         if p=="/3/tv/500": return j({"name":"Encerrada","status":"Ended","watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/510": return j({"name":"Com Data","status":"Returning Series","next_episode_to_air":{"air_date":D(1),"season_number":3,"episode_number":1},"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/520": return j({"name":"Sem Data","status":"Returning Series","next_episode_to_air":None,"watch/providers":{"results":{}}})
+        V=lambda k,l,o=True,ty="Trailer":{"site":"YouTube","key":k,"iso_639_1":l,"iso_3166_1":"BR" if l=="pt" else "US","official":o,"type":ty,"published_at":"2020-01-01"}
+        if p.endswith("/videos"): return j({"results":st.get("vid",[V("naooficial","pt",False),V("teaserpt01","pt",True,"Teaser"),V("trailerEN1","en"),V("trailerPT1","pt")])})
         if p=="/3/movie/200": return j({"title":"Filme","genres":[],"watch/providers":{"results":{"BR":pr(*st["film_on"],"Netflix Standard with Ads","Telecine Amazon Channel")}}})
         if p=="/3/movie/400": return j({"title":"Novo <b>Filme","overview":"Texto","genres":[],"watch/providers":{"results":{"BR":pr("MUBI")}}})
         if p=="/3/tv/300": return j({"name":"Anime","genres":[],"watch/providers":{"results":{}}})
@@ -95,7 +97,7 @@ with sync_playwright() as pw:
     c.route(re.compile("^https://"),handle)
     c.route("http://app.test/**",lambda r:r.fulfill(path=str(ROOT/(urlparse(r.request.url).path.strip("/") or "index.html"))))
     # demonstração: baralho, arrastar, grade, nota, novidades, voltar
-    pg.goto("http://app.test/"); assert "[native code]" in pg.evaluate("String(window.open)"), "o login precisa do window.open do navegador"; shot()
+    pg.goto("http://app.test/"); assert pg.locator("#theme svg").count()==1; assert "[native code]" in pg.evaluate("String(window.open)"), "o login precisa do window.open do navegador"; shot()
     pg.click("[data-svc=Netflix]"); shot(); assert pg.inner_text("#dpos")=="1 de 2"; assert pg.evaluate("getComputedStyle(document.querySelector('#foot .alt')).backgroundColor")!="rgb(255, 255, 255)"
     bx=pg.locator("#stage").bounding_box(); y=bx["y"]+bx["height"]/2
     pg.mouse.move(300,y); pg.mouse.down(); pg.mouse.move(200,y,steps=4); pg.mouse.move(100,y,steps=4); pg.mouse.up(); assert pg.inner_text("#dpos")=="2 de 2"
@@ -139,7 +141,14 @@ with sync_playwright() as pw:
     pg.fill("#q","fil"); pg.wait_for_selector("text=Adicionar à lista"); shot(); t=pg.inner_text("#sres"); assert "Já visto" in t and "Na minha lista" in t and pg.locator("[data-add]").count()==2
     pg.click("[data-add='1']"); toast("já viu"); assert not posts("add-to-list")
     st["nf"]=True; pg.click("[data-add='0']"); toast("não reconheceu"); st["nf"]=False
-    pg.click("[data-res='0']"); pg.wait_for_selector("#want"); assert "MUBI" in pg.inner_text("#body"); pg.click("#want"); toast("Adicionado"); pg.wait_for_function("JSON.parse(localStorage.getItem('op.items')).some(i=>i.id===40)")
+    pg.click("[data-res='0']"); pg.wait_for_selector("#want"); assert "MUBI" in pg.inner_text("#body")
+    # trailer: oficial em português; sem oficial, o do Simkl; sem nenhum, busca no YouTube
+    tr=lambda t:pg.wait_for_function("t=>document.getElementById('tr')?.textContent.trim()===t",arg=t); href=lambda:pg.get_attribute("#tr","href")
+    tr("Ver trailer oficial em português"); assert href().endswith("v=trailerPT1"); pg.wait_for_function("(()=>{const r=document.getElementById('dlg').getBoundingClientRect();return r.top===0&&r.height===innerHeight&&r.width===innerWidth})()"); shot() # ficha em tela cheia
+    for vid,t,end in(([{"site":"YouTube","key":"trailerEN1","iso_639_1":"en","official":True,"type":"Trailer"}],"Ver trailer oficial","v=trailerEN1"),([],"Ver trailer","v=simkltrail")):
+        st["vid"]=vid; pg.click("#close"); pg.click("[data-res='0']"); tr(t); assert href().endswith(end), href()
+    st["notr"]=True; pg.reload(); pg.click("#find") if pg.is_visible("#find") else None; pg.fill("#q","fil"); pg.wait_for_selector("text=Adicionar à lista"); pg.click("[data-res='0']"); tr("Buscar trailer no YouTube"); assert "/results?search_query=" in href()
+    pg.click("#want"); toast("Adicionado"); pg.wait_for_function("JSON.parse(localStorage.getItem('op.items')).some(i=>i.id===40)")
     assert posts("add-to-list")[-1]=={"movies":[{"to":"plantowatch","title":"Novo <b>Filme","year":2026,"ids":{"tmdb":"400"}}]}
     pg.click("#close") if pg.locator("dialog[open]").count() else None
     pg.click("#search [data-back]"); pg.wait_for_selector("#search",state="hidden"); pg.click("text=Quero ver"); pg.wait_for_selector("[data-svc=MUBI]"); pg.click("[data-svc=MUBI]"); pg.click("#foot [data-id]"); pg.click("#drop"); assert not posts("history/remove"); pg.click("#drop"); toast("Retirado")
@@ -168,6 +177,10 @@ with sync_playwright() as pw:
     p2.evaluate("window.who='bia'"); p2.click("#enter"); p2.wait_for_selector("#k1"); assert p2.input_value("#k1")=="" and "Falta só" in p2.inner_text("#body"); p2.screenshot(path=str(OUT/"chaves.png")); c2.close()
     pg.click("#cfg"); shot(); pg.click("#out"); pg.wait_for_timeout(300); assert val("ana","token") is None and val("ana","keys")["simkl"]=="cid"; assert pg.inner_text("#stat")=="Demonstração"
     assert pg.evaluate("document.documentElement.scrollWidth")==390
+    # tema: acompanha o celular até a pessoa escolher, e a escolha continua ao reabrir
+    bg=lambda:pg.evaluate("getComputedStyle(document.body).backgroundColor"); W,K="rgb(255, 255, 255)","rgb(16, 16, 20)"
+    pg.emulate_media(color_scheme="dark"); assert bg()==K; pg.click("#theme"); assert bg()==W; pg.reload(); assert bg()==W
+    pg.click("#cfg"); assert pg.get_attribute("[data-theme-set=light]","aria-pressed")=="true"; pg.click("[data-theme-set=dark]"); pg.emulate_media(color_scheme="light"); assert bg()==K; pg.click("[data-theme-set='']"); assert bg()==W; pg.click("#close")
     assert all("client_id=cid&app-name=onde-passa" in l[2] for l in log if "simkl.com/sync" in l[1])
     for w,h,cs in((360,640,"dark"),(1100,800,"light")):
         pg.set_viewport_size({"width":w,"height":h}); pg.emulate_media(color_scheme=cs); shot(); pg.click("text=Assistindo"); pg.click("[data-svc=Netflix]"); shot()

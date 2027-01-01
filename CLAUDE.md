@@ -11,6 +11,9 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Início: novidades, abas (Assistindo, Em dia, Quero ver, Em pausa) e a "carteira", um cartão por serviço.
 - Em dia: séries em `watching` sem `next_to_watch`, em grade, ordenadas pela data do próximo episódio (`next_episode_to_air` do TMDB, campo `nx`).
 - Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
+- No celular (até 600px), baralho e ficha ocupam a tela toda; só o pedido de nota (`open(html, true)`) é painel parcial.
+- Tema: `op.theme` vazio acompanha o celular; `light`/`dark` valem só no aparelho. Cores sempre por `light-dark()`.
+- Trailer (filmes): vídeo `official` do TMDB, com preferência por pt-BR; depois o do Simkl; por fim, busca no YouTube. O botão só diz "oficial" quando o TMDB confirma.
 - Ficha: lista os próximos episódios, carregados ao abrir. Séries vêm do TMDB (`season/N`); animes, de `/anime/episodes/{id}` do Simkl, porque a numeração do TMDB difere.
 - Notas na ficha: Simkl e IMDb (MyAnimeList quando falta IMDb) vêm do detalhe do Simkl (`ratings`). Rotten Tomatoes vem do OMDb, com chave opcional (`keys.omdb`); muitas séries não têm essa nota lá.
 - Novidades: só títulos da lista do usuário. O app compara a consulta atual ao TMDB com a anterior do mesmo título; a data é a do dia em que o app percebeu. A primeira consulta nunca gera novidade.

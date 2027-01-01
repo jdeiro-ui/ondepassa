@@ -8,9 +8,11 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1f3a34">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f3a34'/%3E%3Crect x='10' y='16' width='44' height='30' rx='4' fill='%23f4efe2'/%3E%3Cpath d='M27 24v14l12-7z' fill='%23d9482b'/%3E%3C/svg%3E">
+<script>try { const t = JSON.parse(localStorage.getItem("op.theme")); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <style>
 @font-face{font-family:"Schibsted Grotesk";src:url(fonts/schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#101014);--card:light-dark(#f0f0f3,#26262d);--ink:light-dark(#15151a,#f4f4f7);--soft:light-dark(#55555f,#b4b4bf);--line:light-dark(#dedee4,#36363f);--hot:light-dark(#b3121d,#ff8a90);--hotink:light-dark(#fff,#2a0508)}
+[data-theme=light]{color-scheme:light}[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,Roboto,sans-serif;overflow-x:clip}
 body.lock{overflow:hidden}
@@ -68,7 +70,16 @@ input[type=search],input[type=text],input[type=password]{width:100%;min-height:4
 .note{background:var(--card);border-radius:20px;padding:18px;margin:12px 20px 0}.note p{margin-bottom:12px}
 dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:92dvh;border-radius:28px;overflow:auto}
 dialog::backdrop{background:#000a}
-@media(max-width:600px){dialog{margin:auto 0 0;border-radius:28px 28px 0 0}}
+@media(max-width:600px){
+dialog{width:100%;height:100dvh;max-height:none;margin:0;border-radius:0}
+dialog.part{height:auto;max-height:92dvh;margin:auto 0 0;border-radius:28px 28px 0 0}
+dialog .hero{height:min(118vw,64dvh)}
+#deck .bar{position:relative;z-index:2;background:linear-gradient(#000a,transparent);padding-bottom:28px;text-shadow:0 1px 6px #0009}
+#stage{position:absolute;inset:0;--w:100%}
+.k{left:0;top:0;border-radius:0;box-shadow:none}.k .p{border-radius:0;aspect-ratio:auto;height:max(150vw,74dvh)}.k .p b{display:none}
+#foot{position:relative;z-index:2;margin-top:auto;padding-top:110px;background:linear-gradient(transparent,var(--c) 104px);pointer-events:none}#foot .ico,#foot .acts{pointer-events:auto}
+#foot h2{font-size:30px}
+}
 dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{transform:translateY(40%);opacity:0}to{transform:none;opacity:1}}
 .d{padding:22px 20px 24px}.d h2{font-size:27px;padding-right:48px}.d h3{font-size:19px;margin:22px 0 8px}.d p{margin:8px 0}
 .x{position:sticky;top:10px;float:right;margin:10px 10px 0 0;z-index:2;background:var(--card)}
@@ -78,9 +89,10 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .sv{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
 .sv img{width:36px;height:36px;border-radius:9px}.sv span{flex:1}.sv input{width:24px;height:24px;accent-color:var(--hot)}
 .d .pg{background:var(--card);margin:8px 0 0}.d .pg i{background:var(--hot)}
-.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.sc>*{display:block;min-width:0;padding:12px 6px;border-radius:14px;background:var(--card);color:var(--ink);text-align:center;text-decoration:none;font:inherit}.sc b{display:block;font-size:20px;line-height:1.25}.sc small{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--soft)}
+.tr{gap:10px}.tr svg{width:20px;height:20px;fill:var(--hot)}.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.sc>*{display:block;min-width:0;padding:12px 6px;border-radius:14px;background:var(--card);color:var(--ink);text-align:center;text-decoration:none;font:inherit}.sc b{display:block;font-size:20px;line-height:1.25}.sc small{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--soft)}
 .ep{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ep b{flex:none;min-width:58px}.ep span{flex:1;line-height:1.3;overflow-wrap:anywhere}.ep small{display:block;margin-top:2px;font-size:14px;color:var(--soft)}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--card)}.seg button{flex:1;min-height:44px;border-radius:22px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .ns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:20px}.ns button{min-height:54px;border-radius:14px;background:var(--card);font-size:21px;font-weight:800}.ns [aria-pressed=true]{background:var(--hot);color:var(--hotink)}
 label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
 .code{font:700 32px/1.2 ui-monospace,monospace;text-align:center;padding:14px;letter-spacing:2px}.err{color:var(--hot);font-weight:600}
@@ -92,6 +104,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 <body>
 <div class="in" id="home">
   <header><div class="top"><h1>Onde Passa</h1>
+    <button class="ico" id="theme"></button>
     <button class="ico" id="sync" aria-label="Sincronizar agora"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L3 10M3 4v6h6M4 13a8 8 0 0 0 14 4l3-3M21 20v-6h-6"/></svg></button>
     <button class="ico" id="cfg" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
     <p id="stat" role="status"></p></header>
@@ -127,7 +140,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.4";
+const DAY = 864e5, APP = "onde-passa", VER = "2.5";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -471,7 +484,7 @@ function show(s) {
   scr = s || { to: "" };
   if (scr.to === "deck" && !shown().some(i => at(i, scr.s))) scr = { to: "" };
   for (const k of ["deck", "news", "search"]) $(k).hidden = k !== scr.to;
-  $("home").inert = !!scr.to; document.body.classList.toggle("lock", !!scr.to);
+  paintTheme(); $("home").inert = !!scr.to; document.body.classList.toggle("lock", !!scr.to);
   draw();
 }
 function go(s) { history.pushState(s, ""); pos = 0; gridOn = false; $("stage").textContent = ""; cards.clear(); show(s); }
@@ -481,10 +494,12 @@ addEventListener("popstate", e => show(e.state?.to ? e.state : null));
 /* ---------- baralho ---------- */
 let pos = 0, gridOn = false, deck = [], sure = 0;
 const cards = new Map();
+const phone = matchMedia("(max-width:600px)"); phone.addEventListener("change", () => scr.to === "deck" && !gridOn && place(pos));
 const place = p => { for (const [id, el] of cards) {
   const o = deck.findIndex(i => i.id === id) - p, a = Math.abs(o), g = Math.sign(o);
+  if (phone.matches) { el.style.transform = `translateX(${o * 100}%)`; el.style.zIndex = 9; el.style.opacity = a < 1.5 ? 1 : 0; continue; } // tela cheia: um título por vez
   el.style.transform = `translateX(${g * (a < 1 ? a * 150 : 150 + (a - 1) * 60)}px) translateZ(${-130 * a}px) rotateY(${-g * 34 * Math.min(a, 1)}deg)`;
-  el.style.zIndex = 50 - Math.round(a * 4);
+  el.style.zIndex = 50 - Math.round(a * 4); el.style.opacity = "";
 } };
 function drawDeck() {
   const keep = deck[pos]?.id; deck = shown().filter(i => at(i, scr.s));
@@ -516,7 +531,7 @@ function foot() {
   ${i.seen && i.total ? `<div class="pg" role="img" aria-label="${i.seen} de ${i.total} episódios vistos"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}<button class="btn alt" data-id="${esc(i.id)}" ${canMark(i) ? "" : 'style="flex:1"'}>Detalhes</button></div>`;
 }
-{ let x0 = null, t0 = 0, moved = false; const st = $("stage"), p = e => pos - (e.clientX - x0) / 190;
+{ let x0 = null, t0 = 0, moved = false; const st = $("stage"), p = e => pos - (e.clientX - x0) / (phone.matches ? innerWidth : 190);
   st.onpointerdown = e => { x0 = e.clientX; t0 = Date.now(); moved = false; };
   st.onpointermove = e => { if (x0 === null) return; if (!moved && Math.abs(e.clientX - x0) > 8) { moved = true; st.classList.add("drag"); st.setPointerCapture(e.pointerId); } if (moved) place(Math.max(-.3, Math.min(deck.length - .7, p(e)))); };
   st.onpointerup = st.onpointercancel = e => { if (x0 === null) return; const d = e.clientX - x0, quick = Date.now() - t0 < 300 && Math.abs(d) > 30; st.classList.remove("drag");
@@ -580,7 +595,19 @@ async function drop(i) {
 
 /* ---------- detalhes ---------- */
 const dlg = $("dlg");
-function open(html) { $("body").innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+/* Tema: "" acompanha o celular; "light" e "dark" valem só neste aparelho */
+const sysDark = matchMedia("(prefers-color-scheme:dark)"), isDark = () => (load("theme", "") || (sysDark.matches ? "dark" : "light")) === "dark";
+function paintTheme() {
+  const t = load("theme", ""), d = isDark(); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  document.querySelector("meta[name=theme-color]").content = scr.to === "deck" ? color(scr.s) : d ? "#101014" : "#ffffff";
+  $("theme").setAttribute("aria-label", d ? "Usar tema claro" : "Usar tema escuro");
+  $("theme").innerHTML = `<svg viewBox="0 0 24 24">${d ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>' : '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'}</svg>`;
+  for (const b of document.querySelectorAll("[data-theme-set]")) b.setAttribute("aria-pressed", b.dataset.themeSet === t);
+}
+function setTheme(t) { save("theme", t); paintTheme(); }
+sysDark.addEventListener("change", paintTheme);
+const THEMES = `<h3>Aparência</h3><div class="seg">${[["", "Automático"], ["light", "Claro"], ["dark", "Escuro"]].map(([v, n]) => `<button data-theme-set="${v}">${n}</button>`).join("")}</div>`;
+function open(html, part) { $("body").innerHTML = html; dlg.classList.toggle("part", !!part); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 const canMark = i => demo || (canWrite() && (i.type === "movies" || (!i.film && num(i.next))));
 const seenLabel = i => i.film ? "Já vi este filme" : "Já vi " + esc(ep(i.next));
 const where = (c, o, s) => `<h3>${s && !c.part ? `Onde ver a temporada ${s}` : "Onde assistir"}</h3>
@@ -629,7 +656,7 @@ async function scores(x) { // x: { id, type, film, tid, imdb }
   let { id, type } = x;
   if (!id) { const f = (await simkl("/search/id", { tmdb: x.tid, type: x.film ? "movie" : "show" }))?.[0]; id = f?.ids?.simkl; type = f?.type === "anime" ? "anime" : x.film ? "movies" : "shows"; }
   const d = id ? await simkl(`/${{ shows: "tv", movies: "movies", anime: "anime" }[type]}/${id}`, { extended: "full" }) : {};
-  const v = { simkl: d.ratings?.simkl, imdb: d.ratings?.imdb, mal: d.ratings?.mal, tt: d.ids?.imdb || x.imdb || "", malId: d.ids?.mal }; let bad = false;
+  const v = { simkl: d.ratings?.simkl, imdb: d.ratings?.imdb, mal: d.ratings?.mal, tt: d.ids?.imdb || x.imdb || "", malId: d.ids?.mal, tr: (d.trailers || []).filter(t => /trailer/i.test(t.type || t.name)) }; let bad = false;
   if (keys.omdb && v.tt) try {
     const o = await omdb({ i: v.tt }); v.rt = (o.Ratings || []).find(q => q.Source === "Rotten Tomatoes")?.Value;
     if (!v.imdb?.rating && +o.imdbRating) v.imdb = { rating: +o.imdbRating, votes: num0(o.imdbVotes) };
@@ -651,16 +678,32 @@ async function fillScores(x, title) {
   if ($("rt")) $("rt").onclick = () => { settings(); $("k3").scrollIntoView({ block: "center" }); $("k3").focus(); };
 }
 const SC = `<div class="sc" id="sc" aria-label="Notas do público"><div><b>…</b><small>Simkl</small></div><div><b>…</b><small>IMDb</small></div><div><b>…</b><small>Rotten Tomatoes</small></div></div>`;
+/* Trailer de filme: oficial em português, depois em outro idioma; sem nenhum, o do Simkl e por fim a busca do YouTube */
+async function trailer(x) {
+  const id = x.tid || await findId(x), ok = k => /^[\w-]{6,20}$/.test(k || "");
+  const d = id && await tmdb(`/movie/${id}/videos`, { include_video_language: "pt,en,es,fr,it,de,ja,ko,zh,hi,null" });
+  const pt = v => v.iso_639_1 === "pt" ? (v.iso_3166_1 === "BR" ? 0 : 1) : v.iso_639_1 === "en" ? 2 : 3;
+  const l = (d?.results || []).filter(v => v.site === "YouTube" && v.official && ok(v.key) && /^(Trailer|Teaser)$/.test(v.type))
+    .sort((a, b) => (a.type === "Teaser") - (b.type === "Teaser") || pt(a) - pt(b) || String(b.published_at).localeCompare(a.published_at));
+  if (l[0]) return { key: l[0].key, t: (l[0].type === "Teaser" ? "Ver teaser oficial" : "Ver trailer oficial") + (pt(l[0]) > 1 ? "" : " em português") };
+  const s = (await scores(x).catch(() => null))?.tr?.find(v => ok(v.youtube)); return s && { key: s.youtube, t: "Ver trailer" };
+}
+async function fillTrailer(x, title, year) {
+  const b = $("tr"); if (!b) return; const r = await trailer(x).catch(() => null); if (!b.isConnected) return;
+  b.href = r ? "https://www.youtube.com/watch?v=" + r.key : "https://www.youtube.com/results?" + form({ search_query: `${title} ${year || ""} trailer oficial` });
+  b.lastChild.textContent = r ? r.t : "Buscar trailer no YouTube";
+}
+const TR = `<div class="acts"><a class="btn alt tr" id="tr" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Procurando trailer…</span></a></div>`;
 function detail(i) {
   const c = info[i.id] || {}, path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
-  open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${SC}
+  open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${SC}${i.film && !demo ? TR : ""}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
   ${where(c, on(i), season(i))}
   ${i.film ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}</div>`);
-  fillScores(i, i.title);
+  fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
   if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
@@ -671,9 +714,9 @@ async function preview(r) { // título que ainda não está na lista
   let c; try { c = await facts(r.film, r.tid); } catch (e) { if ($("body").firstChild === me) open(`${hero("", r.t, "")}<p>${esc(e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message)}</p>`); return; }
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid }; const w = was(r);
-  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}
+  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}
   <div class="acts">${w ? `<p>${LISTS[w.st] || "No seu Simkl"}</p>` : `<button class="btn" id="want">Quero ver</button>`}</div>`);
-  fillScores({ film: r.film, tid: r.tid }, r.t);
+  fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
 
@@ -699,7 +742,7 @@ function grade(i, what) { // a nota do Simkl vale para o título inteiro
   open(`<div class="rt">${poster(i, 185)}<div><p class="soft">${esc(what)}</p><h2>Que nota você dá para ${esc(name(i))}?</h2></div></div>
   <div class="ns">${Array.from({ length: 10 }, (_, n) => `<button data-g="${n + 1}" aria-pressed="${g === n + 1}">${n + 1}</button>`).join("")}</div>
   <p class="soft">${i.film ? "" : "No Simkl, a nota vale para a série inteira."}</p>
-  <div class="acts"><button class="btn" id="keep" ${g ? "" : "disabled"}>Salvar no Simkl</button><button class="btn alt" id="later">Agora não</button></div>`);
+  <div class="acts"><button class="btn" id="keep" ${g ? "" : "disabled"}>Salvar no Simkl</button><button class="btn alt" id="later">Agora não</button></div>`, true);
   $("body").querySelector(".ns").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; g = +b.dataset.g; for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b); $("keep").disabled = false; };
   $("later").onclick = () => dlg.close();
   $("keep").onclick = async e => {
@@ -723,12 +766,13 @@ function settings() {
     <p class="soft">${user ? "Ficam guardadas na sua conta. Você não precisa digitar de novo." : "Ficam guardadas só neste navegador."}</p><p class="err" id="err" role="alert"></p><button class="btn" id="conn">${token ? "Salvar chaves" : "Conectar ao Simkl"}</button>`;
   const G = `<button class="btn" data-login>Entrar com Google</button>`;
   const acct = `<h3>Conta</h3>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>.</p><div class="acts"><button class="btn alt" id="leave">Sair deste aparelho</button></div>` : `<p class="soft">Entre para usar o app em outros aparelhos sem digitar as chaves de novo.</p><div class="acts">${G}</div>`}`;
-  open(token ? `<h2>Ajustes</h2>${acct}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
+  open(token ? `<h2>Ajustes</h2>${THEMES}${acct}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
     ${list.map(o => `<label class="sv">${logo(o.logo)}<span>${esc(o.n)}</span><input type="checkbox" data-o="${esc(o.n)}" ${off.includes(o.n) ? "" : "checked"}></label>`).join("") || "<p>Aparecem aqui depois da primeira sincronização.</p>"}
     <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar do Simkl</button></div><h3>Chaves</h3>${conn}`
   : `<h2>Conectar o Simkl</h2>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>. Falta só informar duas chaves gratuitas, uma única vez.</p>` : `<p>Se você já usou o app com sua conta Google, basta entrar. Sem conta, as chaves ficam só neste navegador.</p><div class="acts" style="margin:12px 0 18px">${G}</div>`}
     <ol><li><a href="https://simkl.com/settings/developer/" target="_blank" rel="noopener">No Simkl</a>, crie um app <strong>AUTH V2</strong> do tipo “TV, devices &amp; command line” e copie o Client ID.</li>
-    <li><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">No TMDB</a>, crie a conta, peça uma chave de uso pessoal e copie a API Key.</li></ol>${conn}${user ? acct : ""}`);
+    <li><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">No TMDB</a>, crie a conta, peça uma chave de uso pessoal e copie a API Key.</li></ol>${conn}${user ? acct : ""}${THEMES}`);
+  paintTheme(); for (const b of document.querySelectorAll("[data-theme-set]")) b.onclick = () => setTheme(b.dataset.themeSet);
   if ($("leave")) $("leave").onclick = e => { e.target.disabled = true; logout(); };
   $("conn").onclick = connect;
   if ($("again")) $("again").onclick = () => { dlg.close(); sync(true); };
@@ -799,6 +843,7 @@ document.addEventListener("click", e => {
   else if (d.add || d.res) { const r = (term ? found : hot || [])[+(d.add ?? d.res)]; if (r) d.add ? want(r) : preview(r); }
 });
 $("notip").onclick = () => { save("notip", true); draw(); };
+$("theme").onclick = () => setTheme(isDark() ? "light" : "dark");
 $("sync").onclick = () => sync(); $("cfg").onclick = $("go").onclick = settings; $("close").onclick = () => dlg.close();
 dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 dlg.onclose = () => { pairing++; document.body.append($("toast")); askNext(); };
@@ -806,6 +851,7 @@ let dated = false; // uma vez por abertura, completa as datas que faltam
 const wake = () => { if (demo || document.hidden) return; const d = !dated && items.some(undated); if (d || Date.now() - lastSync > 18e5) { dated = true; sync(); } };
 document.addEventListener("visibilitychange", wake);
 if (history.state) history.replaceState(null, "");
+paintTheme();
 if (demo) startDemo(); else { idle(); draw(); wake(); navigator.storage?.persist?.().catch(() => {}); } // pede ao navegador para não apagar os dados
 boot().catch(() => {});
 }
