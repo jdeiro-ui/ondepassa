@@ -51,7 +51,7 @@ def handle(route):
         if p=="/sync/all-items/shows": return j({"shows":[show(),OK(50,"Fim"),OK(51,"Volta"),OK(52,"Talvez")]})
         if p=="/sync/all-items/movies": return j({"movies":([] if st.get("undone") else [done,{"status":"completed","last_watched_at":"2026-10-02T12:00:00Z","user_rating":9,"movie":{"title":"Older","year":1999,"ids":{"simkl":22,"tmdb":"700"}}}])+([] if st["gone"] else [mv])+([NEW] if st["added"] else [])})
         if p=="/sync/all-items/anime": return j({"anime":[{"status":"plantowatch","anime_type":"tv","next_to_watch":"E01","show":{"title":"Ani","year":1998,"ids":{"simkl":30}}}]})
-        if p=="/sync/all-items": return j({"shows":[show()],"movies":[NEW] if st["added"] else []})
+        if p=="/sync/all-items": w=st.get("whole",[]); return j({"shows":[show()]+[x for x in w if "show" in x],"movies":([NEW] if st["added"] else [])+[x for x in w if "movie" in x]})
         if p=="/sync/ratings" and q.method=="GET": return j({"shows":[show()]})
         if p=="/sync/ratings":
             if "shows" in json.loads(body): st["rate"]=json.loads(body)["shows"][0]["rating"]; st["act"]+=1; st["rated"]+="x"
@@ -61,6 +61,11 @@ def handle(route):
             return j([E4(2,n,-900+n,True) for n in range(1,11)]+[E4(3,1,-170,True),E4(3,2,-.03,False),E4(3,3,1,False),{"type":"special","season":0,"episode":1,"aired":True,"date":at(-1)}])
         if re.match("/tv/episodes/",p): return j([])
         if p=="/anime/episodes/30": return j([{"type":"special","season":0,"episode":1,"title":"Extra","aired":True},{"type":"episode","episode":1,"title":"Anime um","aired":True,"date":"2013-04-07T00:00:00+09:00"},{"type":"episode","episode":2,"title":"Anime dois","aired":False,"date":None}])
+        if p=="/sync/history" and '"completed"' in body: # título inteiro
+            b=json.loads(body); k="movies" if "movies" in b else "shows"; x=b[k][0]
+            if x["ids"]=={"tmdb":"888"}: return j({"added":{"statuses":[{"response":{"status":"plantowatch"}}]},**nf},201)
+            if not st["nf"]: st["act"]+=1; st.setdefault("whole",[]).append({"status":"completed","last_watched_at":x.get("watched_at","2026-12-03T12:00:00Z"),k[:-1]:{"title":x["title"],"year":x.get("year"),"ids":{"simkl":900+len(st["whole"]),**x["ids"]}}})
+            return j({"added":{k:0 if st["nf"] else 1,"statuses":[] if st["nf"] else [{"response":{"status":"completed"}}]},**nf},201)
         if p=="/sync/history": st["ep"]+=1; st["act"]+=1; st["last"]="2026-12-02T00:00:00Z"; return j({"added":{"movies":0,"episodes":1},**nf},201)
         if p=="/sync/add-to-list":
             if not st["nf"]: st["added"]=True; st["act"]+=1
@@ -81,9 +86,10 @@ def handle(route):
         if p=="/3/configuration": return j({})
         if p=="/3/find/tt1": return j({"movie_results":[{"id":200}]})
         if p=="/3/trending/movie/week": return j({"results":[R(601,"Sucesso <b>",2026),R(5,"Feito",2001)] if qs["page"]==["1"] else [R(602,"Cinema",2026),R(601,"Sucesso <b>",2026)]})
-        if p=="/3/trending/tv/week": return j({"results":[{"id":100,"name":"Série <i>A","first_air_date":"2022-01-01","poster_path":None}] if qs["page"]==["1"] else []})
+        if p=="/3/trending/tv/week": return j({"results":[{"id":100,"name":"Série <i>A","first_air_date":"2022-01-01","poster_path":None},{"id":777,"name":"Nova","original_name":"New Show","first_air_date":"2020-01-01","poster_path":None},{"id":888,"name":"Futura","first_air_date":"2030-01-01","poster_path":None}] if qs["page"]==["1"] else []})
         if p=="/3/movie/601": return j({"title":"Sucesso <b>","genres":[{"name":"Ação"}],"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/movie/5" and "watch/providers" in u.query.replace("%2F","/"): return j({"x":1},500) # uma falha não pode virar repetição sem fim
+        if p in("/3/tv/777","/3/tv/888"): return j({"name":"x","genres":[],"watch/providers":{"results":{}}})
         if p in("/3/movie/602","/3/movie/5"): return j({"title":"x","genres":[],"watch/providers":{"results":{}}})
         if p=="/3/trending/all/week": return j({"results":[R(600,"Em Alta",2026),{"id":1,"media_type":"person","name":"Pessoa"}]})
         if p=="/3/search/multi": return j({"results":[R(400,"Novo <b>Filme",2026),R(5,"Feito",2001),R(200,"Filme",2020),{"id":1,"media_type":"person","name":"Pessoa"}]})
@@ -203,6 +209,20 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(1500); k=len([l for l in log if "/trending/movie" in l[1]]); pg.click("[data-v=can]"); pg.click("[data-v=trend]"); pg.wait_for_timeout(300); assert len([l for l in log if "/trending/movie" in l[1]])==k==2, "ranking guardado por 12 horas"
     assert "1. Sucesso" in pg.inner_text("#list"), "recém-adicionado continua à vista"
     pg.reload(); pg.click("[data-v=trend]"); assert "Já visto" not in pg.inner_text("#list") and pg.get_attribute("[data-tm=new]","aria-pressed")=="true"; pg.click("[data-tm=mine]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#want"); pg.click("#close"); pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("[data-tm=new]"); pg.click("[data-tm=new]"); pg.wait_for_selector("#list .er"); assert "Assistindo" in pg.inner_text("#list"); pg.click("[data-v=watching]")
+    # marcar como visto o que não está na lista: filme e série inteira, com confirmação, erro e pedido de nota
+    hist=lambda:[x for x in posts("/sync/history") if '"completed"' in json.dumps(x)]
+    pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#all"); pg.click("#all"); pg.click("[data-w=x]"); pg.click("#all"); assert not hist() and "episódios" not in pg.inner_text("#when")
+    st["nf"]=True; pg.click("[data-w='']"); toast("não reconheceu"); assert pg.is_enabled("#all"); st["nf"]=False
+    pg.click("#all"); pg.click("[data-w^='1970']"); pg.wait_for_selector(".ns"); assert "Cinema" in pg.inner_text("#body") and hist()[-1]=={"movies":[{"title":"Cinema","year":2026,"ids":{"tmdb":"602"},"status":"completed","watched_at":"1970-01-01T00:00:01Z"}]}, hist()
+    k=len(posts("/sync/ratings")); pg.click("[data-g='8']"); pg.click("#keep"); toast("Nota 8"); assert posts("/sync/ratings")[k:]==[{"movies":[{"rating":8,"ids":{"simkl":900}}]}]
+    pg.wait_for_timeout(500); assert not pg.evaluate("document.getElementById('dlg').open"), "nota pedida uma vez só"; pg.click("[data-v=done]"); t=pg.inner_text("#hlist"); assert "Há muito tempo" in t and "Visto: há muito tempo" in t and "1970" not in t, t; assert any(x["title"]=="Cinema" for x in stored("past").values())
+    k=len(hist()); pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.click("[data-tres='777']"); pg.wait_for_selector("#all"); pg.click("#all"); assert "todos os episódios" in pg.inner_text("#when") and len(hist())==k; shot(); pg.click("[data-w='']"); pg.wait_for_selector(".ns")
+    assert hist()[-1]=={"shows":[{"title":"New Show","year":2020,"ids":{"tmdb":"777"},"status":"completed"}]}; pg.click("#later")
+    pg.click("[data-tres='888']"); pg.wait_for_selector("#all"); pg.click("#all"); pg.click("[data-w='']"); toast("ainda não estreou"); pg.click("#close")
+    # série da lista: o botão do episódio e o da série inteira; concluído não tem botão; filme abandonado tem
+    pg.click("[data-tres='100']"); pg.wait_for_selector("#all"); assert pg.locator("#body [data-mark]").count()==1 and "série toda" in pg.inner_text("#all"); pg.click("#close")
+    st["whole"].append({"status":"dropped","movie":{"title":"Largado","year":2010,"ids":{"simkl":960,"tmdb":"5"}}}); st["act"]+=1; pg.click("[data-area=seen]"); pg.click("#sync"); pg.wait_for_timeout(1500); pg.click("[data-h=fdrop]"); pg.click("#hlist [data-id='960']"); pg.wait_for_selector("#all")
+    pg.click("#close"); pg.click("[data-h=k]"); pg.click("#hlist [data-id='21']"); assert not pg.locator("#all").count(); pg.click("#close"); pg.click("[data-area=tv]"); pg.click("[data-v=watching]")
     # novidade: o filme entra em outro serviço
     st["film_on"]=["Netflix","Globoplay"]; pg.click("#cfg"); pg.click("#again"); synced(); pg.wait_for_selector("#newsrow .nw"); assert "Globoplay" in pg.inner_text("#newsrow"); shot()
     assert [x["s"] for x in stored("news")]==["Globoplay"]; pg.click("[data-go=news]"); assert "Globoplay, hoje" in pg.inner_text("#nlist"); pg.click("#news [data-back]")

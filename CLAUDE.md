@@ -26,6 +26,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Notas na ficha: Simkl e IMDb (MyAnimeList quando falta IMDb) vêm do detalhe do Simkl (`ratings`). Rotten Tomatoes vem do OMDb, com chave opcional (`keys.omdb`); muitas séries não têm essa nota lá.
 - Novidades: só títulos da lista do usuário. O app compara a consulta atual ao TMDB com a anterior do mesmo título; a data é a do dia em que o app percebeu. A primeira consulta nunca gera novidade.
 - Busca: procura na lista e no TMDB; o + grava em "Quero ver" no Simkl.
+- Marcar como visto: toda ficha tem "Já vi" (`bindAll`/`markAll`), mesmo fora da lista. Série inteira usa `/sync/history` com `status: completed` e sem episódios: marca os já lançados; em andamento, o Simkl deixa como `watching`. A pergunta "Quando você viu?" serve de confirmação; "Há mais tempo" grava `1970-01-01T00:00:01Z`, a marca oficial do Simkl para data desconhecida (mostrar "há muito tempo", nunca 1970). Depois vem a nota.
 - Nota: pedida depois de cada "Já vi" e, ao sincronizar, para o que foi visto fora do app nos últimos 7 dias.
 - As telas usam `history` para o botão voltar do Android funcionar.
 

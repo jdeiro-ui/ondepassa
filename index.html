@@ -105,6 +105,7 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .cs{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px}.cs::-webkit-scrollbar{display:none}.cs>div{flex:none;width:96px}.cs .p{border-radius:14px;align-items:center;justify-content:center}.cs .p b{font-size:26px;padding:0}
 .cs strong{display:block;margin-top:7px;font-size:15px;line-height:1.2}.cs small{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:var(--soft);overflow-wrap:anywhere}
 dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}dt{flex:none;width:118px;color:var(--soft);font-size:15px}dd{flex:1;margin:0;overflow-wrap:anywhere}.win{font-size:19px;font-weight:800}
+#when{flex:1 1 100%;padding:4px 16px 16px;border-radius:18px;background:var(--card)}#when h3{margin-top:12px}#when .alt{background:var(--bg)}
 .sz{border-bottom:1px solid var(--line)}.sz summary{display:flex;align-items:center;min-height:50px;font-weight:700;cursor:pointer;list-style:none}.sz summary::-webkit-details-marker{display:none}.sz summary span{margin:0 12px 0 auto;font-size:15px;font-weight:500;color:var(--soft)}.sz summary::after{content:"";width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:6px}.sz[open] summary::after{transform:rotate(225deg)}.sz .ep:last-child{border:0}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
 .seg{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--card)}.seg button{flex:1;min-height:44px;border-radius:22px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -157,7 +158,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.4";
+const DAY = 864e5, APP = "onde-passa", VER = "3.5";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -578,12 +579,12 @@ function seenList() {
 }
 function seenRow(i) {
   const d = when(i), e = i.seen > 1 ? i.seen + " episódios" : i.seen ? "1 episódio" : "";
-  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en">${esc([i.film ? "Filme" : i.type === "anime" ? "Anime" : "Série", i.film ? i.year : e].filter(Boolean).join(", "))}</span>${ACTIVE.includes(i.status) ? `<span class="ps"><span class="pl no">${i.status === "hold" ? "Em pausa" : "Assistindo"}</span></span>` : ""}${i.last ? `<small>${i.film ? "Visto: " : "Último episódio: "}${esc(day(local(new Date(d))))}</small>` : ""}</span></button><button class="ck" data-rate="${esc(i.id)}" aria-label="${i.rate ? `Sua nota: ${i.rate}. Mudar` : "Dar nota"} para ${esc(name(i))}">${i.rate ? `<b>${i.rate}</b>` : "Nota"}</button></div>`;
+  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en">${esc([i.film ? "Filme" : i.type === "anime" ? "Anime" : "Série", i.film ? i.year : e].filter(Boolean).join(", "))}</span>${ACTIVE.includes(i.status) ? `<span class="ps"><span class="pl no">${i.status === "hold" ? "Em pausa" : "Assistindo"}</span></span>` : ""}${i.last ? `<small>${i.film ? "Visto: " : "Último episódio: "}${esc(seenDay(d))}</small>` : ""}</span></button><button class="ck" data-rate="${esc(i.id)}" aria-label="${i.rate ? `Sua nota: ${i.rate}. Mudar` : "Dar nota"} para ${esc(name(i))}">${i.rate ? `<b>${i.rate}</b>` : "Nota"}</button></div>`;
 }
 function drawSeen() {
   $("hchips").innerHTML = [["k", "", "Tudo"], ["k", "film", "Filmes"], ["k", "tv", "Séries"], ["f", "norate", "Sem nota"], ["f", "drop", "Abandonados"]].filter(([g, v]) => view !== "done" || g === "f" || !v).map(([g, v, n]) => `<button data-h="${g}${v}" aria-pressed="${g === "f" ? hf === v : v ? hk === v : !(view !== "done" && hk) && !hf}">${n}</button>`).join("");
   const l = seenList(), cut = l.slice(0, hmax); let head = null;
-  const title = i => { if (hsort === "rate") return i.rate ? "Nota " + i.rate : "Sem nota"; const d = when(i); if (!d) return "Sem data"; const m = new Date(d).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return m[0].toUpperCase() + m.slice(1); };
+  const title = i => { if (hsort === "rate") return i.rate ? "Nota " + i.rate : "Sem nota"; const d = when(i); if (!d) return "Sem data"; if (longAgo(d)) return "Há muito tempo"; const m = new Date(d).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return m[0].toUpperCase() + m.slice(1); };
   $("hlist").innerHTML = l.length ? `<div class="eh"><span>${l.length} ${l.length > 1 ? "títulos" : "título"}</span><button data-h="s">Ordem: ${hsort === "rate" ? "melhores notas" : "mais recentes"}</button></div>`
     + cut.map(i => { const h = title(i), x = h !== head ? `<h2 class="mo">${esc(h)}</h2>` : ""; head = h; return x + seenRow(i); }).join("") + (l.length > hmax ? `<button class="btn alt" data-h="m" style="width:100%;margin-top:12px">Mostrar mais</button>` : "")
     : `<p class="empty">${syncing && !snap ? "Carregando seu histórico…" : hterm ? "Você ainda não marcou nenhum título com esse nome como visto." : "Nada aqui por enquanto."}</p>`;
@@ -932,11 +933,11 @@ function detail(i) {
   open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${ORIG("", i.title)}${SC}${i.film && !demo ? TR : ""}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
-  ${old ? `<p><strong>${LISTS[i.status] || "No seu Simkl"}${i.last ? ": " + esc(day(local(new Date(i.last)))) : ""}</strong>${!i.film && i.seen ? ` <span class="soft">(${i.seen} ${i.seen > 1 ? "episódios" : "episódio"})</span>` : ""}</p>` : ""}
+  ${old ? `<p><strong>${LISTS[i.status] || "No seu Simkl"}${i.last ? ": " + esc(seenDay(i.last)) : ""}</strong>${!i.film && i.seen ? ` <span class="soft">(${i.seen} ${i.seen > 1 ? "episódios" : "episódio"})</span>` : ""}</p>` : ""}
   ${where(c, on(i), season(i))}${CAST}
   ${i.film || old ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
   ${!i.film && i.seen ? `<h3>Episódios vistos</h3><div id="seps"><button class="btn alt" id="showseen" style="width:100%">Ver ${i.seen > 1 ? "os " + i.seen + " episódios vistos" : "o episódio visto"}</button></div>` : ""}
-  <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
+  <div class="acts">${canMark(i) && !i.film ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${canAll(i) ? ALL(i.film, !i.film && canMark(i), old || i.seen || i.last || i.rate) : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}${undoable(i) ? `<button class="btn alt" id="undo">${i.film ? "Desmarcar como visto" : "Desmarcar " + esc(ep(i.lw))}</button>` : ""}</div>${MORE}`);
   if (old && !demo && !info[i.id]) late(i);
   if ($("showseen")) $("showseen").onclick = () => fillSeen(i);
@@ -944,7 +945,38 @@ function detail(i) {
   fillMore({ ...i, tid: c.tid }); fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
   if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
+  bindAll(i.film, async at => {
+    if (!demo) return markAll({ at, film: i.film, list: i.type === "movies" ? "movies" : "shows", ids: { simkl: i.id }, title: i.title, year: i.year }, () => byId(i.id));
+    items = items.filter(x => x !== i); return past[i.id] = { ...i, next: null, seen: i.total || i.seen, status: "completed", st: "completed", last: at || new Date().toISOString() };
+  });
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
+}
+/* Marcar o título inteiro, esteja ou não na lista. Série: todos os episódios já lançados (o app não desfaz isso de uma vez, por isso o aviso). A pergunta da data serve de confirmação */
+const canAll = i => (demo || canWrite()) && i.status !== "completed" && !caught(i);
+const ALL = (film, alt, graded) => `<button class="btn${alt ? " alt" : ""}" id="all">${film ? "Já vi" : "Já vi a série toda"}${graded ? "" : " / dar nota"}</button>`;
+const AGES = "1970-01-01T00:00:01Z"; // marca oficial do Simkl para "vi há muito tempo, não lembro quando"
+const longAgo = t => Date.parse(t) < DAY, seenDay = t => longAgo(t) ? "há muito tempo" : day(local(new Date(t)));
+function bindAll(film, run) { // run(data) grava e devolve o título já lido do Simkl
+  const b = $("all"); if (!b) return;
+  b.onclick = () => {
+    const w = document.createElement("div"); w.id = "when"; w.setAttribute("role", "group"); w.setAttribute("aria-label", "Quando você viu?");
+    w.innerHTML = `<h3>Quando você viu?</h3><p class="soft">${film ? "" : "Marca no Simkl todos os episódios já lançados. O app só desmarca um episódio por vez. "}Em seguida, você pode dar a nota.</p><div class="acts"><button class="btn" data-w="">Hoje</button><button class="btn" data-w="${AGES}">Há mais tempo</button><button class="btn alt" data-w="x">Cancelar</button></div>`;
+    b.replaceWith(w); w.querySelector("button").focus({ preventScroll: true }); w.scrollIntoView({ block: "nearest" });
+    w.onclick = async e => {
+      const d = e.target.dataset?.w; if (d === undefined) return; if (d === "x") return w.replaceWith(b);
+      for (const x of w.querySelectorAll("button")) x.disabled = true; e.target.textContent = "Salvando…"; const me = $("body").firstChild; let i;
+      try { i = await run(d); } catch (x) { w.replaceWith(b); return toast(x instanceof TypeError ? "Sem conexão. Nada foi salvo." : x.message); }
+      draw(); if (!demo) reread(); const here = dlg.open && $("body").firstChild === me;
+      if (i && here) grade(i, film ? "Filme visto" : "Série vista"); else { if (here) dlg.close(); toast("Marcado como visto no Simkl"); }
+    };
+  };
+}
+async function markAll(x, find) { // x: { film, list, ids, title, year, at }
+  const d = await write("/sync/history", { [x.list]: [{ title: x.title, ...(x.year ? { year: x.year } : {}), ids: x.ids, status: "completed", ...(x.at ? { watched_at: x.at } : {}) }] }), a = d.added || {}, got = a.statuses?.[0]?.response?.status;
+  if (!x.film && got === "plantowatch") { await pull().catch(() => {}); draw(); throw Error("Esta série ainda não estreou. Ela ficou em Quero começar."); }
+  if (!got && !a.movies && !a.shows && !a.episodes) throw Error("O Simkl não reconheceu este título. Marque por lá.");
+  if (x.ids.simkl) own.add(x.ids.simkl);
+  await pull().catch(() => {}); own.delete(x.ids.simkl); return find();
 }
 async function preview(r) { // título que ainda não está na lista
   const i = have(r) || was(r); if (i) return detail(i);
@@ -953,8 +985,9 @@ async function preview(r) { // título que ainda não está na lista
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid };
   open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${ORIG(r.o, "")}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
-  <div class="acts"><button class="btn" id="want">Quero ver</button></div>${MORE}`);
+  <div class="acts"><button class="btn" id="want">Quero ver</button>${ALL(r.film, true)}</div>${MORE}`);
   fillMore({ film: r.film, tid: r.tid }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
+  bindAll(r.film, at => markAll({ at, film: r.film, list: r.film ? "movies" : "shows", ids: { tmdb: String(r.tid) }, title: r.o || r.t, year: r.y }, () => have(r) || was(r)));
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
 
