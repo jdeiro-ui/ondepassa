@@ -148,7 +148,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.6";
+const DAY = 864e5, APP = "onde-passa", VER = "2.7";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -368,16 +368,11 @@ function offers(region) {
 }
 const season = i => +(i.type === "shows" && i.status === "watching" && i.next?.match(/S(\d+)E\d+/i)?.[1]) || 0;
 const caught = i => i.status === "watching" && !i.next && !i.film; // em dia: nenhum episódio já lançado por ver
-const undated = i => i.status === "watching" && !i.film && info[i.id] && !info[i.id].miss && info[i.id].la === undefined; // salvo antes de o app guardar a data
+const undated = i => i.status === "watching" && !i.film && info[i.id] && info[i.id].up === undefined; // salvo antes de o app guardar a data
 /* Episódios já lançados a partir do próximo não visto. Não usar as contagens do Simkl: ficam velhas e erram quando a pessoa pulou episódios */
-function left(i) {
-  const n = num(i.next), c = info[i.id], a = c?.la; if (!n || !a) return 0;
-  if (n.s === a.s) return Math.max(0, a.e - n.e + 1);
-  if (n.s > a.s) return 0;
-  let t = a.e; for (let k = n.s; k < a.s; k++) { if (!c.sz?.[k]) return 0; t += c.sz[k] - (k === n.s ? n.e - 1 : 0); }
-  return Math.max(0, t);
-}
-const behind = i => i.status === "watching" && !i.film && i.next && info[i.id]?.la && !left(i) && Date.now() - info[i.id].at > 36e5; // saiu episódio depois da consulta
+const ready4 = i => { const n = num(i.next), now = Date.now(); return n ? (info[i.id]?.up || []).filter(([a, b, t]) => (a === n.s && b === n.e) || (t <= now && (a > n.s || (a === n.s && b > n.e)))) : []; };
+const left = i => ready4(i).length, newest = i => Math.max(0, ...ready4(i).map(x => x[2]));
+const behind = i => i.status === "watching" && !i.film && i.next && info[i.id]?.up && !left(i) && Date.now() - info[i.id].at > 36e5; // o próximo episódio ainda não está na lista salva
 const fresh = i => { const c = info[i.id]; return c && !undated(i) && !behind(i) && c.s === season(i) && Date.now() - c.at < (c.miss ? 7 : 1) * DAY; };
 async function facts(film, id, s = 0) {
   const d = id && await tmdb((film ? "/movie/" : "/tv/") + id, { append_to_response: "watch/providers" });
@@ -389,17 +384,18 @@ async function facts(film, id, s = 0) {
   }
   return { tid: id, t: d.title || d.name, y: +(d.release_date || d.first_air_date || "").slice(0, 4) || 0, img: d.poster_path, sum: (d.overview || "").slice(0, 400), min: d.runtime || d.episode_run_time?.[0] || 0,
     g: (d.genres || []).slice(0, 3).map(x => x.name), link: br?.link || `https://www.themoviedb.org/${film ? "movie" : "tv"}/${id}/watch?locale=BR`, on, part,
-    nx: d.next_episode_to_air?.air_date ? { d: d.next_episode_to_air.air_date, s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number } : null, end: /^(Ended|Canceled)$/.test(d.status),
-    la: d.last_episode_to_air?.air_date ? { d: d.last_episode_to_air.air_date, s: d.last_episode_to_air.season_number, e: d.last_episode_to_air.episode_number } : null,
-    sz: Object.fromEntries((d.seasons || []).map(x => [x.season_number, x.episode_count])) };
+    nx: d.next_episode_to_air?.air_date ? { d: d.next_episode_to_air.air_date, s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number } : null, end: /^(Ended|Canceled)$/.test(d.status) };
+}
+async function airing(i) {
+  const n = num(i.next), now = Date.now(), l = await simkl(`/${i.type === "anime" ? "anime" : "tv"}/episodes/${i.id}`) || [];
+  return l.filter(e => e.type === "episode" && (e.aired || e.date)).map(e => { const t = Date.parse(e.date) || 0; return [e.season || 1, e.episode, e.aired ? Math.min(t, now) : t]; })
+    .filter(([a, b]) => !n || a > n.s || (a === n.s && b >= n.e));
 }
 async function lookup(i) {
   const s = season(i), c = await facts(i.film, await findId(i), s), old = info[i.id], at = Date.now();
-  if (c && i.type === "anime" && !i.film && i.status === "watching") { // numeração do Simkl, que difere da do TMDB
-    const l = (await simkl("/anime/episodes/" + i.id) || []).filter(e => e.type === "episode" && e.aired), z = l.reduce((a, e) => !a || e.episode > a.episode ? e : a, null);
-    c.la = z ? { d: z.date ? local(new Date(z.date)) : "", s: 1, e: z.episode } : null; c.sz = {};
-  }
-  info[i.id] = { ...(c || { miss: 1, on: [] }), at, s };
+  let up = old?.up; // episódios a partir do próximo: [temporada, número, momento da estreia]. O TMDB demora a registrar o que saiu hoje
+  if (i.status === "watching" && !i.film) try { up = i.next ? await airing(i) : []; } catch { /* mantém o que havia; tenta na próxima */ }
+  info[i.id] = { ...(c || { miss: 1, on: [] }), at, s, up };
   // novidade: serviço que não aparecia na consulta anterior do mesmo título (e da mesma temporada)
   if (!c || !old || old.miss || old.s !== s || !!old.part !== !!c.part) return;
   for (const o of c.on) if (!old.on.some(x => x.n === o.n) && !news.some(n => n.id === i.id && n.s === o.n)) news.push({ id: i.id, s: o.n, at });
@@ -486,12 +482,12 @@ function place4(i) { // onde passa, sempre por extenso
   return `<span class="pl no">${c.on?.length ? "Fora dos seus serviços: " + esc(c.on[0].n) : "Sem streaming no Brasil"}</span>`;
 }
 function row(i) {
-  const n = left(i), a = info[i.id]?.la;
-  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en"><b>${esc(ep(i.next))}</b>${n ? (n > 1 ? `${n} para ver` : "1 para ver") : ""}</span><span class="ps">${place4(i)}</span>${n && a.d ? `<small>${n > 1 ? "Último lançado: " : "Lançado: "}${esc(day(a.d))}</small>` : ""}</span></button>${canMark(i) ? `<button class="ck" data-mark="${esc(i.id)}" aria-label="${seenLabel(i)} de ${esc(name(i))}">${CK}</button>` : ""}</div>`;
+  const n = left(i), t = newest(i);
+  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en"><b>${esc(ep(i.next))}</b>${n ? (n > 1 ? `${n} para ver` : "1 para ver") : ""}</span><span class="ps">${place4(i)}</span>${t ? `<small>${n > 1 ? "Último lançado: " : "Lançado: "}${esc(day(local(new Date(t))))}</small>` : ""}</span></button>${canMark(i) ? `<button class="ck" data-mark="${esc(i.id)}" aria-label="${seenLabel(i)} de ${esc(name(i))}">${CK}</button>` : ""}</div>`;
 }
 function episodeList(l) {
-  const d = i => left(i) ? info[i.id].la.d : "", t = l.reduce((a, i) => a + left(i), 0);
-  l = [...l].sort((a, b) => (sortBy === "few" ? (left(a) || 1e6) - (left(b) || 1e6) : 0) || d(b).localeCompare(d(a)) || b.last.localeCompare(a.last));
+  const t = l.reduce((a, i) => a + left(i), 0);
+  l = [...l].sort((a, b) => (sortBy === "few" ? (left(a) || 1e6) - (left(b) || 1e6) : 0) || newest(b) - newest(a) || b.last.localeCompare(a.last));
   return `<div class="eh"><span>${t ? `${t} ${t > 1 ? "episódios" : "episódio"} para ver` : ""}</span><button data-sort="${sortBy === "few" ? "new" : "few"}">Ordem: ${sortBy === "few" ? "faltam menos" : "mais recentes"}</button></div>${l.map(row).join("")}`;
 }
 const LAY = () => `<div class="seg" role="group" aria-label="Como mostrar">${[["ep", "Por episódio"], ["svc", "Por serviço"]].map(([v, n]) => `<button data-lay="${v}" aria-pressed="${v === lay}">${n}</button>`).join("")}</div>`;
@@ -862,7 +858,7 @@ function startDemo() {
   .forEach(([title, type, status, next, o], n) => { items.push({ id: n + 1, title, type, film: type === "movies", status, next: next || null, seen: 3, total: next ? 20 : 0, added: "", last: "" });
     info[n + 1] = { t: title, on: o.map(x => ({ n: x })), sum: "Título fictício, só para mostrar como o app funciona.", g: [] }; });
   info[14].nx = { d: new Date(Date.now() + 5 * DAY).toLocaleDateString("sv"), s: 2, e: 1 }; info[15].nx = null;
-  [[1, 4, 0], [2, 7, 2], [3, 3, 4], [4, 5, 1], [5, 9, 9]].forEach(([id, e, d]) => { const n = num(items[id - 1].next); info[id].la = { s: n.s, e, d: local(new Date(Date.now() - d * DAY)) }; });
+  [[1, 4, 0], [2, 7, 2], [3, 3, 4], [4, 5, 1], [5, 9, 9]].forEach(([id, e, d]) => { const n = num(items[id - 1].next); info[id].up = Array.from({ length: e - n.e + 1 }, (_, k) => [n.s, n.e + k, Date.now() - (d + e - n.e - k) * DAY]); });
   news = [[6, 0], [10, 1], [8, 3]].map(([id, d]) => ({ id, s: info[id].on[0].n, at: Date.now() - d * DAY }));
   idle(); draw();
 }

@@ -9,7 +9,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 
 ## Telas
 - Início: novidades, abas (Assistindo, Em dia, Quero ver, Em pausa) e a "carteira", um cartão por serviço.
-- Assistindo abre "Por episódio" (uma linha por série, com o serviço por extenso, `left()` e a data do último lançado); "Por serviço" é a carteira. "Para ver" é calculado com `la`/`sz` do TMDB (animes: Simkl), nunca com as contagens do Simkl.
+- Assistindo abre "Por episódio" (uma linha por série, com o serviço por extenso, `left()` e a data do último lançado); "Por serviço" é a carteira. "Para ver" e a ordem usam `up`, as datas de `/tv/episodes/{id}` e `/anime/episodes/{id}` do Simkl. Não usar o TMDB para isso (registra com atraso o que saiu hoje) nem as contagens do Simkl (ficam velhas).
 - Em dia: séries em `watching` sem `next_to_watch`, em grade, ordenadas pela data do próximo episódio (`next_episode_to_air` do TMDB, campo `nx`).
 - Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
 - No celular (até 600px), baralho e ficha ocupam a tela toda; só o pedido de nota (`open(html, true)`) é painel parcial.
