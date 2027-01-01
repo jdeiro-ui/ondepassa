@@ -78,6 +78,7 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .sv{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
 .sv img{width:36px;height:36px;border-radius:9px}.sv span{flex:1}.sv input{width:24px;height:24px;accent-color:var(--hot)}
 .d .pg{background:var(--card);margin:8px 0 0}.d .pg i{background:var(--hot)}
+.ep{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ep b{flex:none;min-width:58px}.ep span{flex:1;line-height:1.3;overflow-wrap:anywhere}.ep small{display:block;margin-top:2px;font-size:14px;color:var(--soft)}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
 .ns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:20px}.ns button{min-height:54px;border-radius:14px;background:var(--card);font-size:21px;font-weight:800}.ns [aria-pressed=true]{background:var(--hot);color:var(--hotink)}
 label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
@@ -125,7 +126,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.2";
+const DAY = 864e5, APP = "onde-passa", VER = "2.3";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -423,7 +424,7 @@ const LISTS = { watching: "Assistindo", plantowatch: "Quero ver", hold: "Em paus
 const inTab = () => items.filter(i => view === "ok" ? caught(i) : i.status === view && (view !== "watching" || i.next));
 const soon = i => { const n = info[i.id]?.nx; return n && new Date(n.d + "T23:59:59") >= new Date() ? n : null; };
 const day = d => { const t = new Date(d + "T12:00"), n = Math.round((t - new Date().setHours(12, 0, 0, 0)) / DAY);
-  return n === 0 ? "hoje" : n === 1 ? "amanhã" : (n < 7 ? t.toLocaleDateString("pt-BR", { weekday: "long" }) + ", " : "") + t.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(t.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }); };
+  return n === 0 ? "hoje" : n === 1 ? "amanhã" : n === -1 ? "ontem" : (n > 1 && n < 7 ? t.toLocaleDateString("pt-BR", { weekday: "long" }) + ", " : "") + t.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(t.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }); };
 const coming = i => { const n = soon(i); return !info[i.id] || undated(i) ? "Consultando a data…" : n ? `T${n.s} E${n.e}: ${day(n.d)}` : info[i.id].end ? "Série encerrada" : "Sem data anunciada"; };
 const isK = (i, k) => !k || (k === "film" ? i.type === "movies" : i.type === k);
 const shown = () => inTab().filter(i => isK(i, kind)).sort((a, b) => view === "ok" ? (soon(a)?.d || (info[a.id]?.end ? "z" : "y")).localeCompare(soon(b)?.d || (info[b.id]?.end ? "z" : "y")) || b.last.localeCompare(a.last) : view === "watching" ? b.last.localeCompare(a.last) : b.added.localeCompare(a.added));
@@ -587,14 +588,43 @@ const where = (c, o, s) => `<h3>${s && !c.part ? `Onde ver a temporada ${s}` : "
   ${c.sum ? `<h3>Sinopse</h3><p>${esc(c.sum)}${c.sum.length >= 400 ? "…" : ""}</p>` : ""}`;
 const hero = (src, t, line) => `${src ? `<div class="hero"><img alt="" src="${esc(src)}"></div>` : ""}<h2>${esc(t)}</h2><p class="soft">${esc(line)}</p>`;
 const facts2 = (y, film, c) => [y, film && c.min ? c.min + " min" : "", ...(c.g || [])].filter(Boolean).join(" · ");
+/* Próximos episódios: séries pelo TMDB (títulos em português), animes pelo Simkl (mesma numeração da lista) */
+const epsSaved = new Map(), local = d => d.toLocaleDateString("sv");
+async function episodes(i) {
+  const k = i.id + "|" + i.next, old = epsSaved.get(k); if (old && Date.now() - old.at < 36e5) return old.l;
+  const today = local(new Date()), from = num(i.next) || (caught(i) ? info[i.id]?.nx : { s: 1, e: 1 }); let l = [];
+  if (demo) l = from ? Array.from({ length: 7 }, (_, n) => ({ s: from.s, e: from.e + n, t: "Título fictício", d: local(new Date(Date.now() + (n * 7 + (i.next ? -9 : 5)) * DAY)) })) : [];
+  else if (i.type === "anime") l = (await simkl("/anime/episodes/" + i.id) || []).filter(e => e.type === "episode" && e.episode >= (num(i.next)?.e || 1)).map(e => ({ s: 1, e: e.episode, t: e.title, d: e.date ? local(new Date(e.date)) : "", out: !!e.aired }));
+  else if (from) {
+    const id = info[i.id]?.tid || await findId(i), ss = [0, 1, 2, 3].map(n => from.s + n);
+    const d = id && await tmdb("/tv/" + id, { append_to_response: ss.map(n => "season/" + n).join() });
+    for (const n of ss) for (const e of d?.["season/" + n]?.episodes || []) if (n > from.s || e.episode_number >= from.e) l.push({ s: n, e: e.episode_number, t: e.name, d: e.air_date || "" });
+  }
+  l = l.map(e => ({ ...e, out: e.out ?? !!(e.d && e.d <= today) })); if (caught(i)) l = l.filter(e => !e.out || e.d === today);
+  epsSaved.set(k, { at: Date.now(), l }); return l;
+}
+async function fillEps(i) {
+  const box = $("eps"); let l, n = 5;
+  try { l = await episodes(i); } catch (e) { if (box.isConnected) box.innerHTML = `<p class="soft">${esc(e instanceof TypeError ? "Sem conexão. Não consegui carregar os episódios." : e.message)}</p>`; return; }
+  if (!box.isConnected) return;
+  const out = l.filter(e => e.out).length;
+  const paint = () => {
+    box.innerHTML = l.length ? (out && !caught(i) ? `<p class="soft">${out} ${out > 1 ? "já lançados" : "já lançado"}${l.length > out ? `, ${l.length - out} por vir` : ""}</p>` : "") + l.slice(0, n).map(e => `<div class="ep"><b>T${e.s} E${e.e}</b><span>${esc(/^epis[oó]d[ei]o? \d+$/i.test(e.t || "") ? "" : e.t)}<small>${e.d ? (e.out ? "Lançado: " : "Estreia: ") + esc(day(e.d)) : e.out ? "Já lançado" : "Sem data"}</small></span></div>`).join("")
+      + (l.length > n ? `<button class="btn alt" id="more" style="width:100%;margin-top:12px">Mostrar mais ${Math.min(20, l.length - n)}</button>` : "") : `<p class="soft">Nenhum episódio anunciado.</p>`;
+    if ($("more")) $("more").onclick = () => { n += 20; paint(); };
+  };
+  paint();
+}
 function detail(i) {
   const c = info[i.id] || {}, path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
   open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
   ${where(c, on(i), season(i))}
+  ${i.film ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}</div>`);
+  if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
 }

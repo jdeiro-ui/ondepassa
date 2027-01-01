@@ -51,6 +51,7 @@ def handle(route):
         if p=="/sync/all-items": return j({"shows":[show()],"movies":[NEW] if st["added"] else []})
         if p=="/sync/ratings" and q.method=="GET": return j({"shows":[show()]})
         if p=="/sync/ratings": st["rate"]=json.loads(body)["shows"][0]["rating"]; st["act"]+=1; st["rated"]+="x"; return j({"added":{"shows":1},**nf},201)
+        if p=="/anime/episodes/30": return j([{"type":"special","season":0,"episode":1,"title":"Extra","aired":True},{"type":"episode","episode":1,"title":"Anime um","aired":True,"date":"2013-04-07T00:00:00+09:00"},{"type":"episode","episode":2,"title":"Anime dois","aired":False,"date":None}])
         if p=="/sync/history": st["ep"]+=1; st["act"]+=1; st["last"]="2026-12-02T00:00:00Z"; return j({"added":{"movies":0,"episodes":1},**nf},201)
         if p=="/sync/add-to-list":
             if not st["nf"]: st["added"]=True; st["act"]+=1
@@ -65,6 +66,9 @@ def handle(route):
         if p=="/3/search/multi": return j({"results":[R(400,"Novo <b>Filme",2026),R(5,"Feito",2001),R(200,"Filme",2020),{"id":1,"media_type":"person","name":"Pessoa"}]})
         if p.startswith("/3/search/tv"): return j({"results":[{"id":300}]})
         if p=="/3/tv/100/season/2/watch/providers": return j({"results":{"BR":pr("HBO Max","HBO Max Amazon Channel")}})
+        E=lambda n,d,t="Nome <i>":{"episode_number":n,"name":t,"air_date":d}
+        if p=="/3/tv/100" and "season/2" in qs["append_to_response"][0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
+        if p=="/3/tv/510" and "season/3" in qs["append_to_response"][0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
         if p=="/3/tv/100": return j({"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
         if p=="/3/tv/500": return j({"name":"Encerrada","status":"Ended","watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/510": return j({"name":"Com Data","status":"Returning Series","next_episode_to_air":{"air_date":D(1),"season_number":3,"episode_number":1},"watch/providers":{"results":{"BR":pr("Netflix")}}})
@@ -104,7 +108,12 @@ with sync_playwright() as pw:
     pg.click("text=Assistindo"); assert "Com Data" not in pg.inner_text("#list") and "1 título" in pg.inner_text("#list")
     pg.click("text=Em dia"); shot(); g=pg.locator("#list .g").all_inner_texts(); assert [x.split("\n")[-2] for x in g]==["Com Data","Sem Data","Encerrada"], g
     assert "T3 E1: amanhã" in g[0] and "Sem data anunciada" in g[1] and "Série encerrada" in g[2]
-    pg.click("#list .g button"); assert "Você está em dia" in pg.inner_text("#body") and not pg.locator("#body [data-mark]").count(); pg.click("#close")
+    pg.click("#list .g button"); assert "Você está em dia" in pg.inner_text("#body") and not pg.locator("#body [data-mark]").count()
+    pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==2 and "T3 E1" in t and "Estreia: amanhã" in t; pg.click("#close")
+    # próximos episódios: série pelo TMDB, a partir do próximo não visto; anime pelo Simkl, sem especiais
+    pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert t.startswith("7 já lançados, 2 por vir") and "T2 E3" not in t and "T2 E4" in t and "Nome <i>" in t and pg.locator("#eps .ep").count()==5, t
+    shot(); pg.click("#more"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==9 and "T3 E2" in t and "Sem data" in t and "Episódio 1" not in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden")
+    pg.click("text=Quero ver"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("text=Em dia")
     # dados salvos pela versão anterior, sem a data: completa sozinho ao abrir
     pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i)delete i[k].nx;localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
     # visto + nota gravados no Simkl

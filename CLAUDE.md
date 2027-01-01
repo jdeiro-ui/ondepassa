@@ -11,6 +11,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Início: novidades, abas (Assistindo, Em dia, Quero ver, Em pausa) e a "carteira", um cartão por serviço.
 - Em dia: séries em `watching` sem `next_to_watch`, em grade, ordenadas pela data do próximo episódio (`next_episode_to_air` do TMDB, campo `nx`).
 - Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
+- Ficha: lista os próximos episódios, carregados ao abrir. Séries vêm do TMDB (`season/N`); animes, de `/anime/episodes/{id}` do Simkl, porque a numeração do TMDB difere.
 - Novidades: só títulos da lista do usuário. O app compara a consulta atual ao TMDB com a anterior do mesmo título; a data é a do dia em que o app percebeu. A primeira consulta nunca gera novidade.
 - Busca: procura na lista e no TMDB; o + grava em "Quero ver" no Simkl.
 - Nota: pedida depois de cada "Já vi" e, ao sincronizar, para o que foi visto fora do app nos últimos 7 dias.
