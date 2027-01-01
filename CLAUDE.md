@@ -12,6 +12,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Em dia: séries em `watching` sem `next_to_watch`, em grade, ordenadas pela data do próximo episódio (`next_episode_to_air` do TMDB, campo `nx`).
 - Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
 - Ficha: lista os próximos episódios, carregados ao abrir. Séries vêm do TMDB (`season/N`); animes, de `/anime/episodes/{id}` do Simkl, porque a numeração do TMDB difere.
+- Notas na ficha: Simkl e IMDb (MyAnimeList quando falta IMDb) vêm do detalhe do Simkl (`ratings`). Rotten Tomatoes vem do OMDb, com chave opcional (`keys.omdb`); muitas séries não têm essa nota lá.
 - Novidades: só títulos da lista do usuário. O app compara a consulta atual ao TMDB com a anterior do mesmo título; a data é a do dia em que o app percebeu. A primeira consulta nunca gera novidade.
 - Busca: procura na lista e no TMDB; o + grava em "Quero ver" no Simkl.
 - Nota: pedida depois de cada "Já vi" e, ao sincronizar, para o que foi visto fora do app nos últimos 7 dias.
@@ -22,10 +23,10 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Testes: `pip install playwright`, ter o Google Chrome instalado e rodar `python3 tests/test_app.py` (termina em `OK`; telas em `tests/telas/`)
 
 ## Regras
-- Nunca colocar chaves ou tokens do Simkl e do TMDB no código, nos testes ou no git. O usuário digita as chaves no app; elas ficam no localStorage e, com login Google, no Firestore da conta. A configuração `FB` (apiKey do Firebase) é pública por natureza e pode ficar no código.
+- Nunca colocar chaves ou tokens do Simkl, do TMDB e do OMDb no código, nos testes ou no git. O usuário digita as chaves no app; elas ficam no localStorage e, com login Google, no Firestore da conta. A configuração `FB` (apiKey do Firebase) é pública por natureza e pode ficar no código.
 - Mostrar só assinatura, grátis ou com anúncios. Sem aluguel nem compra.
 - Textos vindos das APIs passam por `esc()` antes de virar HTML.
-- Manter os créditos a Simkl, JustWatch e TMDB no rodapé e o link de cada título para o Simkl.
+- Manter os créditos a Simkl, JustWatch, TMDB e OMDb no rodapé e o link de cada título para o Simkl.
 
 ## Simkl (docs: https://api.simkl.org/llms.txt)
 - Usar AUTH V2, fluxo de dispositivo: `POST /oauth2/device` e `/oauth2/token`. A V1 deve parar por volta de abril de 2027.

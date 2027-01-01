@@ -78,6 +78,7 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .sv{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
 .sv img{width:36px;height:36px;border-radius:9px}.sv span{flex:1}.sv input{width:24px;height:24px;accent-color:var(--hot)}
 .d .pg{background:var(--card);margin:8px 0 0}.d .pg i{background:var(--hot)}
+.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.sc>*{display:block;min-width:0;padding:12px 6px;border-radius:14px;background:var(--card);color:var(--ink);text-align:center;text-decoration:none;font:inherit}.sc b{display:block;font-size:20px;line-height:1.25}.sc small{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--soft)}
 .ep{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ep b{flex:none;min-width:58px}.ep span{flex:1;line-height:1.3;overflow-wrap:anywhere}.ep small{display:block;margin-top:2px;font-size:14px;color:var(--soft)}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
 .ns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:20px}.ns button{min-height:54px;border-radius:14px;background:var(--card);font-size:21px;font-weight:800}.ns [aria-pressed=true]{background:var(--hot);color:var(--hotink)}
@@ -103,7 +104,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
     <div class="chips" id="kinds"></div>
     <div id="list"></div>
   </main>
-  <footer>Listas: <a href="https://simkl.com" target="_blank" rel="noopener">Simkl</a>. Disponibilidade no Brasil: <a href="https://www.justwatch.com/br" target="_blank" rel="noopener">JustWatch</a>, via TMDB. This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</footer>
+  <footer>Listas: <a href="https://simkl.com" target="_blank" rel="noopener">Simkl</a>. Disponibilidade no Brasil: <a href="https://www.justwatch.com/br" target="_blank" rel="noopener">JustWatch</a>, via TMDB. This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Nota do Rotten Tomatoes: <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> (CC BY-NC 4.0).</footer>
 </div>
 <section class="screen" id="deck" hidden>
   <div class="bar"><button class="ico" data-back aria-label="Voltar para a carteira"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="dname"></h1><span id="dpos"></span><button class="ico" id="mode" aria-label="Ver todos em grade"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div>
@@ -126,7 +127,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.3";
+const DAY = 864e5, APP = "onde-passa", VER = "2.4";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -615,15 +616,51 @@ async function fillEps(i) {
   };
   paint();
 }
+/* Notas do público: Simkl e IMDb (ou MyAnimeList) vêm do Simkl; Rotten Tomatoes, do OMDb, com chave opcional */
+const scoreSaved = new Map();
+async function omdb(params, key = keys.omdb) {
+  const r = await fetch("https://www.omdbapi.com/?" + form({ ...params, apikey: key })), j = await r.json().catch(() => ({}));
+  if (r.status === 401) throw Error(/limit/i.test(j.Error) ? "O limite diário do OMDb acabou." : "A chave do OMDb não foi aceita. Confira se você a ativou pelo link do e-mail.");
+  if (!r.ok) throw Error("Erro do OMDb (" + r.status + ").");
+  return j;
+}
+async function scores(x) { // x: { id, type, film, tid, imdb }
+  const k = [x.id || x.tid, x.type, !!keys.omdb].join("|"), old = scoreSaved.get(k); if (old && Date.now() - old.at < 36e5) return old.v;
+  let { id, type } = x;
+  if (!id) { const f = (await simkl("/search/id", { tmdb: x.tid, type: x.film ? "movie" : "show" }))?.[0]; id = f?.ids?.simkl; type = f?.type === "anime" ? "anime" : x.film ? "movies" : "shows"; }
+  const d = id ? await simkl(`/${{ shows: "tv", movies: "movies", anime: "anime" }[type]}/${id}`, { extended: "full" }) : {};
+  const v = { simkl: d.ratings?.simkl, imdb: d.ratings?.imdb, mal: d.ratings?.mal, tt: d.ids?.imdb || x.imdb || "", malId: d.ids?.mal }; let bad = false;
+  if (keys.omdb && v.tt) try {
+    const o = await omdb({ i: v.tt }); v.rt = (o.Ratings || []).find(q => q.Source === "Rotten Tomatoes")?.Value;
+    if (!v.imdb?.rating && +o.imdbRating) v.imdb = { rating: +o.imdbRating, votes: num0(o.imdbVotes) };
+  } catch (e) { bad = true; v.rtErr = true; }
+  if (!bad) scoreSaved.set(k, { at: Date.now(), v }); return v;
+}
+const num0 = t => +String(t || "").replace(/\D/g, "") || 0;
+async function fillScores(x, title) {
+  const box = $("sc"); if (!box) return; let v;
+  try { v = demo ? { simkl: { rating: 8.4, votes: 1200 }, imdb: { rating: 8.1, votes: 35000 }, rt: "91%" } : await scores(x); }
+  catch (e) { if (box.isConnected) box.outerHTML = `<p class="soft">Não consegui carregar as notas agora.</p>`; return; }
+  if (!box.isConnected) return;
+  const cell = (n, val, sub, href) => { const t = href && !demo ? "a" : "div"; return `<${t}${t === "a" ? ` target="_blank" rel="noopener" href="${esc(href)}"` : ""}><b>${esc(val)}</b><small>${n}</small>${sub ? `<small>${esc(sub)}</small>` : ""}</${t}>`; };
+  const pts = q => q?.rating > 0 ? q.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–";
+  const votes = q => q?.rating > 0 ? (q.votes ? new Intl.NumberFormat("pt-BR", { notation: "compact" }).format(q.votes) + (q.votes === 1 ? " voto" : " votos") : "") : "Sem nota";
+  const mal = !(v.imdb?.rating > 0) && v.mal?.rating > 0;
+  box.innerHTML = cell("Simkl", pts(v.simkl), votes(v.simkl)) + (mal ? cell("MyAnimeList", pts(v.mal), votes(v.mal), v.malId && "https://myanimelist.net/anime/" + v.malId) : cell("IMDb", pts(v.imdb), votes(v.imdb), v.tt && "https://www.imdb.com/title/" + v.tt + "/"))
+    + (demo || keys.omdb ? cell("Rotten Tomatoes", v.rt || "–", v.rt ? "da crítica" : v.rtErr ? "Indisponível" : "Sem nota", "https://www.rottentomatoes.com/search?" + form({ search: title })) : `<button id="rt"><b>Ativar</b><small>Rotten Tomatoes</small></button>`);
+  if ($("rt")) $("rt").onclick = () => { settings(); $("k3").scrollIntoView({ block: "center" }); $("k3").focus(); };
+}
+const SC = `<div class="sc" id="sc" aria-label="Notas do público"><div><b>…</b><small>Simkl</small></div><div><b>…</b><small>IMDb</small></div><div><b>…</b><small>Rotten Tomatoes</small></div></div>`;
 function detail(i) {
   const c = info[i.id] || {}, path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
-  open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}
+  open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${SC}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
   ${where(c, on(i), season(i))}
   ${i.film ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}</div>`);
+  fillScores(i, i.title);
   if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
@@ -634,8 +671,9 @@ async function preview(r) { // título que ainda não está na lista
   let c; try { c = await facts(r.film, r.tid); } catch (e) { if ($("body").firstChild === me) open(`${hero("", r.t, "")}<p>${esc(e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message)}</p>`); return; }
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid }; const w = was(r);
-  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}
+  open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}
   <div class="acts">${w ? `<p>${LISTS[w.st] || "No seu Simkl"}</p>` : `<button class="btn" id="want">Quero ver</button>`}</div>`);
+  fillScores({ film: r.film, tid: r.tid }, r.t);
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
 
@@ -681,6 +719,7 @@ function settings() {
   const list = [...all.values()].sort((a, b) => a.n.localeCompare(b.n));
   const conn = `<label class="f" for="k1">Client ID do Simkl</label><input type="text" id="k1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(keys.simkl)}">
     <label class="f" for="k2">Chave da API do TMDB</label><input type="password" id="k2" autocomplete="off" value="${esc(keys.tmdb)}">
+    ${token ? `<label class="f" for="k3">Chave do OMDb (opcional)</label><input type="password" id="k3" autocomplete="off" value="${esc(keys.omdb || "")}"><p class="soft">Para ver a nota do Rotten Tomatoes. <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">Peça a chave grátis</a>, escolha FREE e ative pelo link que chega por e-mail.</p>` : ""}
     <p class="soft">${user ? "Ficam guardadas na sua conta. Você não precisa digitar de novo." : "Ficam guardadas só neste navegador."}</p><p class="err" id="err" role="alert"></p><button class="btn" id="conn">${token ? "Salvar chaves" : "Conectar ao Simkl"}</button>`;
   const G = `<button class="btn" data-login>Entrar com Google</button>`;
   const acct = `<h3>Conta</h3>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>.</p><div class="acts"><button class="btn alt" id="leave">Sair deste aparelho</button></div>` : `<p class="soft">Entre para usar o app em outros aparelhos sem digitar as chaves de novo.</p><div class="acts">${G}</div>`}`;
@@ -700,11 +739,12 @@ function settings() {
   $("body").querySelectorAll("[data-o]").forEach(b => b.onchange = () => { off = b.checked ? off.filter(n => n !== b.dataset.o) : [...off, b.dataset.o]; save("off", off); push("off"); draw(); });
 }
 async function connect() {
-  const err = s => { if ($("err")) $("err").textContent = s; }, k = { simkl: $("k1").value.trim(), tmdb: $("k2").value.trim() };
+  const err = s => { if ($("err")) $("err").textContent = s; }, k = { simkl: $("k1").value.trim(), tmdb: $("k2").value.trim(), omdb: $("k3") ? $("k3").value.trim() : keys.omdb || "" };
   if (!k.simkl || !k.tmdb) return err("Preencha as duas chaves.");
   const old = keys; keys = k; $("conn").disabled = true; err("");
   try {
     await tmdb("/configuration");
+    if (k.omdb && k.omdb !== old.omdb) await omdb({ i: "tt0111161" }, k.omdb);
     if (token && old.simkl === k.simkl) { save("keys", keys); push("keys"); dlg.close(); return sync(); }
     const { ok, j } = await oauth("device", { client_id: k.simkl, scope: "media:read media:write" });
     if (!ok || !j.device_code) throw Error("O Simkl não aceitou o Client ID. Confira se o app é AUTH V2.");

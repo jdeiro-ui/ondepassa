@@ -57,6 +57,12 @@ def handle(route):
             if not st["nf"]: st["added"]=True; st["act"]+=1
             return j({"added":{"movies":[]},**nf},201)
         if p=="/sync/history/remove": st["added"]=False; st["act"]+=1; st["rm"]+="x"; return j({"deleted":{"movies":1},**nf},201)
+    if u.netloc=="www.omdbapi.com":
+        if qs["apikey"][0]!="om": return j({"Response":"False","Error":"Invalid API key!"},401)
+        return j({"Ratings":[{"Source":"Rotten Tomatoes","Value":"91%"}]} if qs["i"][0] in ("tt10","tt0111161") else {"Ratings":[]})
+    if p=="/search/id" and "simkl" in u.netloc: return j([{"type":"tv","ids":{"simkl":77}}])
+    if re.match("/(tv|movies|anime)/\\d+$",p) and "simkl" in u.netloc:
+        return j({"ids":{"mal":"9"},"ratings":{"simkl":{"rating":7,"votes":1},"mal":{"rating":8.6,"votes":1620000}}} if "/anime/" in p else {"ids":{"imdb":"tt10"},"ratings":{"simkl":{"rating":9.1,"votes":1270},"imdb":{"rating":9.2,"votes":2287000}}})
     if u.netloc=="api.themoviedb.org":
         pr=lambda *n:{"link":"https://www.themoviedb.org/x","flatrate":[{"provider_name":x,"logo_path":"/l.png"} for x in n]}
         R=lambda i,t,y,k="movie":{"id":i,"media_type":k,("title" if k=="movie" else "name"):t,("release_date" if k=="movie" else "first_air_date"):f"{y}-01-01"}
@@ -111,9 +117,13 @@ with sync_playwright() as pw:
     pg.click("#list .g button"); assert "Você está em dia" in pg.inner_text("#body") and not pg.locator("#body [data-mark]").count()
     pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==2 and "T3 E1" in t and "Estreia: amanhã" in t; pg.click("#close")
     # próximos episódios: série pelo TMDB, a partir do próximo não visto; anime pelo Simkl, sem especiais
-    pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert t.startswith("7 já lançados, 2 por vir") and "T2 E3" not in t and "T2 E4" in t and "Nome <i>" in t and pg.locator("#eps .ep").count()==5, t
+    pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); pg.click("#stage .k"); pg.wait_for_selector("#rt"); t=pg.inner_text("#sc"); assert "9,1" in t and "9,2" in t and "votos" in t, t
+    pg.click("#rt"); pg.fill("#k3","ruim"); pg.click("#conn"); pg.wait_for_function("document.getElementById('err').textContent.includes('OMDb')"); assert not stored("keys").get("omdb")
+    pg.fill("#k3","om"); pg.click("#conn"); pg.wait_for_selector("#dlg",state="hidden"); synced(); assert stored("keys")["omdb"]=="om"
+    pg.click("#stage .k"); pg.wait_for_function("document.getElementById('sc').textContent.includes('91%')"); assert pg.get_attribute("#sc a","href")=="https://www.imdb.com/title/tt10/"
+    pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert t.startswith("7 já lançados, 2 por vir") and "T2 E3" not in t and "T2 E4" in t and "Nome <i>" in t and pg.locator("#eps .ep").count()==5, t
     shot(); pg.click("#more"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==9 and "T3 E2" in t and "Sem data" in t and "Episódio 1" not in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden")
-    pg.click("text=Quero ver"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("text=Em dia")
+    pg.click("text=Quero ver"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); pg.wait_for_function("document.getElementById('sc').textContent.includes('MyAnimeList')"); assert "8,6" in pg.inner_text("#sc") and "Sem nota" in pg.inner_text("#sc"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("text=Em dia")
     # dados salvos pela versão anterior, sem a data: completa sozinho ao abrir
     pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i)delete i[k].nx;localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
     # visto + nota gravados no Simkl
@@ -147,7 +157,7 @@ with sync_playwright() as pw:
     # conta Google: sobe o que já existe, entra em outro aparelho sem chaves, renova só uma vez, troca de conta
     val=lambda u,f:json.loads(docs[u][f]["stringValue"])
     assert not docs; pg.evaluate("window.popupError='auth/popup-blocked'"); pg.click("#tip [data-login]"); toast("não abriu"); pg.evaluate("window.popupError=''"); pg.click("#tip [data-login]"); toast("Você entrou"); pg.wait_for_selector("#tip",state="hidden"); pg.wait_for_timeout(300)
-    assert val("ana","keys")=={"simkl":"cid","tmdb":"tk"} and val("ana","token")["access"]=="at2"
+    assert val("ana","keys")=={"simkl":"cid","tmdb":"tk","omdb":"om"} and val("ana","token")["access"]=="at2"
     c2=b.new_context(viewport={"width":390,"height":800}); p2=c2.new_page(); p2.on("pageerror",lambda e:errs.append(str(e)))
     c2.route(re.compile("^https://"),handle); c2.route("http://app.test/**",lambda r:r.fulfill(path=str(ROOT/(urlparse(r.request.url).path.strip("/") or "index.html"))))
     p2.goto("http://app.test/"); p2.screenshot(path=str(OUT/"login.png")); p2.click("#enter"); p2.wait_for_function("document.getElementById('stat').textContent.startsWith('Sincronizado')",timeout=15000)
