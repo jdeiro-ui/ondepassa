@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]; OUT=Path(__file__).parent/"telas"; OUT
 log=[]; st={"poll":0,"act":1,"rm":"a","rated":"a","ep":4,"last":"2026-12-01T00:00:00Z","gone":False,"expire":False,"rate":None,"added":False,"film_on":["Netflix"],"nf":False}
 T=lambda n:f"2026-12-01T00:00:{n:02d}Z"
 def show():
-    return {"added_to_watchlist_at":"2026-01-01T00:00:00Z","last_watched_at":st["last"],"status":"watching","user_rating":st["rate"],"next_to_watch":f"S02E0{st['ep']}","watched_episodes_count":8+st["ep"],"total_episodes_count":20,"show":{"title":"Show <b>A","year":2022,"ids":{"simkl":10,"slug":"a","tmdb":"100"}}}
+    return {"added_to_watchlist_at":"2026-01-01T00:00:00Z","last_watched_at":st["last"],"status":"watching","user_rating":st["rate"],"last_watched":f"S02E0{st['ep']-1}","next_to_watch":f"S02E0{st['ep']}","watched_episodes_count":8+st["ep"],"total_episodes_count":20,"show":{"title":"Show <b>A","year":2022,"ids":{"simkl":10,"slug":"a","tmdb":"100"}}}
 D=lambda n:(datetime.now()+timedelta(days=n)).strftime("%Y-%m-%d")
 OK=lambda i,t:{"added_to_watchlist_at":"2026-01-01T00:00:00Z","last_watched_at":"2026-11-01T00:00:00Z","status":"watching","next_to_watch":None,"watched_episodes_count":8,"total_episodes_count":8,"show":{"title":t,"year":2020,"ids":{"simkl":i,"tmdb":str(i*10)}}}
 NEW={"status":"plantowatch","added_to_watchlist_at":"2026-12-05T00:00:00Z","movie":{"title":"New","year":2026,"ids":{"simkl":40,"tmdb":"400"}}}
@@ -44,13 +44,15 @@ def handle(route):
         if st["expire"] and "at2" not in q.headers.get("authorization",""): return j({"error":"x"},401)
         if p=="/sync/activities": return j({"all":T(st["act"]),"tv_shows":{"removed_from_list":st["rm"],"rated_at":st["rated"]}})
         mv={"status":"plantowatch","added_to_watchlist_at":"2026-01-01T00:00:00Z","movie":{"title":"Film","year":2020,"ids":{"simkl":20,"imdb":"tt1"}}}
-        done={"status":"completed","movie":{"title":"Done","year":2001,"ids":{"simkl":21,"tmdb":"5"}}}
+        done={"status":"completed","last_watched_at":"2026-11-20T12:00:00Z","user_rating":None,"movie":{"title":"Done","year":2001,"ids":{"simkl":21,"tmdb":"5"}}}
         if p=="/sync/all-items/shows": return j({"shows":[show(),OK(50,"Fim"),OK(51,"Volta"),OK(52,"Talvez")]})
-        if p=="/sync/all-items/movies": return j({"movies":[done]+([] if st["gone"] else [mv])+([NEW] if st["added"] else [])})
+        if p=="/sync/all-items/movies": return j({"movies":([] if st.get("undone") else [done,{"status":"completed","last_watched_at":"2026-10-02T12:00:00Z","user_rating":9,"movie":{"title":"Older","year":1999,"ids":{"simkl":22,"tmdb":"700"}}}])+([] if st["gone"] else [mv])+([NEW] if st["added"] else [])})
         if p=="/sync/all-items/anime": return j({"anime":[{"status":"plantowatch","anime_type":"tv","next_to_watch":"E01","show":{"title":"Ani","year":1998,"ids":{"simkl":30}}}]})
         if p=="/sync/all-items": return j({"shows":[show()],"movies":[NEW] if st["added"] else []})
         if p=="/sync/ratings" and q.method=="GET": return j({"shows":[show()]})
-        if p=="/sync/ratings": st["rate"]=json.loads(body)["shows"][0]["rating"]; st["act"]+=1; st["rated"]+="x"; return j({"added":{"shows":1},**nf},201)
+        if p=="/sync/ratings":
+            if "shows" in json.loads(body): st["rate"]=json.loads(body)["shows"][0]["rating"]; st["act"]+=1; st["rated"]+="x"
+            return j({"added":{"shows":1},**nf},201)
         if p=="/tv/episodes/10": # T3 E2 saiu há 2 min e o TMDB ainda não sabe; T3 E3 sai daqui a 1 hora
             at=lambda h:(datetime.now(timezone.utc)+timedelta(hours=h)).isoformat(timespec="seconds"); E4=lambda s_,n,h,a:{"type":"episode","season":s_,"episode":n,"title":"x","aired":a,"date":at(h)}
             return j([E4(2,n,-900+n,True) for n in range(1,11)]+[E4(3,1,-170,True),E4(3,2,-.03,False),E4(3,3,1,False),{"type":"special","season":0,"episode":1,"aired":True,"date":at(-1)}])
@@ -60,7 +62,10 @@ def handle(route):
         if p=="/sync/add-to-list":
             if not st["nf"]: st["added"]=True; st["act"]+=1
             return j({"added":{"movies":[]},**nf},201)
-        if p=="/sync/history/remove": st["added"]=False; st["act"]+=1; st["rm"]+="x"; return j({"deleted":{"movies":1},**nf},201)
+        if p=="/sync/history/remove":
+            if "episodes" in body: st["ep"]-=1; st["act"]+=1; return j({"deleted":{"episodes":1},**nf},201)
+            if '"simkl":21' in body.replace(" ",""): st["undone"]=True
+            st["added"]=False; st["act"]+=1; st["rm"]+="x"; return j({"deleted":{"movies":1},**nf},201)
     if u.netloc=="www.omdbapi.com":
         if qs["apikey"][0]!="om": return j({"Response":"False","Error":"Invalid API key!"},401)
         return j({"Ratings":[{"Source":"Rotten Tomatoes","Value":"91%"}]} if qs["i"][0] in ("tt10","tt0111161") else {"Ratings":[]})
@@ -105,6 +110,13 @@ with sync_playwright() as pw:
     # lista por episódio é a tela inicial; serviço por extenso em cada linha; visto com confirmação
     t=pg.locator(".er").all_inner_texts(); assert len(t)==5 and "A Última Maré" in t[0] and "1 para ver" in t[0] and "Netflix" in t[0] and "Lançado: hoje" in t[0], t
     shot(); pg.click(".er .ck"); assert pg.inner_text(".er .ck")=="Já vi?"; pg.click("[data-sort]"); assert "faltam menos" in pg.inner_text(".eh"); pg.click("[data-sort]"); pg.click("[data-lay=svc]"); assert pg.locator(".er").count()==0
+    # áreas: filmes separados de séries, histórico, e o botão voltar leva a Séries
+    pg.click("[data-area=film]"); t=pg.inner_text("#list"); assert "Netflix" in t and not pg.locator("[data-v=ok]").count(); pg.click("[data-lay=ep]"); shot(); t=pg.inner_text("#list"); assert "Noite sem Lua" in t and "Protocolo" not in t and "Ferrugem" not in t
+    pg.click("[data-v=wait]"); assert "Ferrugem" in pg.inner_text("#list") and pg.locator(".er").count()==1; pg.click("[data-v=can]"); pg.click("[data-lay=svc]")
+    pg.click("[data-area=seen]"); shot(); t=pg.inner_text("#hlist"); assert t.index("O Farol de Vidro")<t.index("Meia-Volta") and "Assistindo" in t and pg.is_hidden("#find")
+    pg.click("[data-h=ffilm]") if pg.locator("[data-h=ffilm]").count() else pg.click("[data-h=kfilm]"); assert pg.locator("#hlist .er").count()==2; pg.click("[data-h=fnorate]"); assert "Meia-Volta" in pg.inner_text("#hlist") and pg.locator("#hlist .er").count()==1
+    pg.click("[data-h=k]"); pg.click("[data-h=s]"); assert pg.inner_text("#hlist .mo >> nth=0")=="Nota 10"; pg.click("[data-h=s]"); pg.fill("#hq","submersa"); assert pg.locator("#hlist .er").count()==1; pg.fill("#hq","")
+    pg.go_back(); assert pg.is_visible("#tabs") and pg.get_attribute("[data-area=tv]","aria-pressed")=="true"
     assert pg.locator("#theme svg").count()==1; assert "[native code]" in pg.evaluate("String(window.open)"), "o login precisa do window.open do navegador"; shot()
     pg.click("[data-svc=Netflix]"); shot(); assert pg.inner_text("#dpos")=="1 de 2"; assert pg.evaluate("getComputedStyle(document.querySelector('#foot .alt')).backgroundColor")!="rgb(255, 255, 255)"
     bx=pg.locator("#stage").bounding_box(); y=bx["y"]+bx["height"]/2
@@ -117,30 +129,30 @@ with sync_playwright() as pw:
     # conectar
     pg.wait_for_timeout(200); pg.click("#go"); shot(); pg.fill("#k1","cid"); pg.fill("#k2","tk"); pg.click("#conn"); pg.wait_for_selector(".code"); shot(); synced()
     assert "HBO Max" in pg.inner_text("#list") and "canal" not in pg.inner_text("#list").lower()
-    pg.click("text=Quero ver"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t and "Sem streaming" in t; shot()
+    pg.click("[data-v=plantowatch]"); assert "Sem streaming" in pg.inner_text("#list"); pg.click("[data-area=film]"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t; shot(); pg.click("[data-area=tv]")
     assert not pg.locator("#newsrow .nw").count(), "primeira leitura não gera novidade"
-    assert pg.locator("img").count()==0, "imagem que falha não pode ficar na tela"
+    pg.wait_for_function("!document.querySelector('img')") # imagem que falha não pode ficar na tela
     # por episódio, dados reais: datas do Simkl (T2 E4..E10 + T3 E1..E2 = 9)
-    pg.click("text=Assistindo"); pg.click("[data-lay=ep]"); t=pg.inner_text(".er"); assert "T2 E4" in t and "9 para ver" in t and "HBO Max" in t and ("Último lançado: hoje" in t or "Último lançado: ontem" in t), t
+    pg.click("[data-v=watching]"); pg.click("[data-lay=ep]"); t=pg.inner_text(".er"); assert "T2 E4" in t and "9 para ver" in t and "HBO Max" in t and ("Último lançado: hoje" in t or "Último lançado: ontem" in t), t
     shot(); pg.reload(); assert pg.locator(".er").count()==1; pg.click("[data-lay=svc]")
     # em dia: séries sem episódio pendente, as com data primeiro
-    pg.click("text=Assistindo"); assert "Com Data" not in pg.inner_text("#list") and "1 título" in pg.inner_text("#list")
-    pg.click("text=Em dia"); shot(); g=pg.locator("#list .g").all_inner_texts(); assert [x.split("\n")[-2] for x in g]==["Com Data","Sem Data","Encerrada"], g
+    pg.click("[data-v=watching]"); assert "Com Data" not in pg.inner_text("#list") and "1 título" in pg.inner_text("#list")
+    pg.click("[data-v=ok]"); shot(); g=pg.locator("#list .g").all_inner_texts(); assert [x.split("\n")[-2] for x in g]==["Com Data","Sem Data","Encerrada"], g
     assert "T3 E1: amanhã" in g[0] and "Sem data anunciada" in g[1] and "Série encerrada" in g[2]
     pg.click("#list .g button"); assert "Você está em dia" in pg.inner_text("#body") and not pg.locator("#body [data-mark]").count()
     pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==2 and "T3 E1" in t and "Estreia: amanhã" in t; pg.click("#close")
     # próximos episódios: série pelo TMDB, a partir do próximo não visto; anime pelo Simkl, sem especiais
-    pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); pg.click("#stage .k"); pg.wait_for_selector("#rt"); t=pg.inner_text("#sc"); assert "9,1" in t and "9,2" in t and "votos" in t, t
+    pg.click("[data-v=watching]"); pg.click("[data-svc='HBO Max']"); pg.click("#stage .k"); pg.wait_for_selector("#rt"); t=pg.inner_text("#sc"); assert "9,1" in t and "9,2" in t and "votos" in t, t
     pg.click("#rt"); pg.fill("#k3","ruim"); pg.click("#conn"); pg.wait_for_function("document.getElementById('err').textContent.includes('OMDb')"); assert not stored("keys").get("omdb")
     pg.fill("#k3","om"); pg.click("#conn"); pg.wait_for_selector("#dlg",state="hidden"); synced(); assert stored("keys")["omdb"]=="om"
     pg.click("#stage .k"); pg.wait_for_function("document.getElementById('sc').textContent.includes('91%')"); assert pg.get_attribute("#sc a","href")=="https://www.imdb.com/title/tt10/"
     pg.wait_for_selector("#eps .ep"); t=pg.inner_text("#eps"); assert t.startswith("7 já lançados, 2 por vir") and "T2 E3" not in t and "T2 E4" in t and "Nome <i>" in t and pg.locator("#eps .ep").count()==5, t
     shot(); pg.click("#more"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==9 and "T3 E2" in t and "Sem data" in t and "Episódio 1" not in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden")
-    pg.click("text=Quero ver"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); pg.wait_for_function("document.getElementById('sc').textContent.includes('MyAnimeList')"); assert "8,6" in pg.inner_text("#sc") and "Sem nota" in pg.inner_text("#sc"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("text=Em dia")
+    pg.click("[data-v=plantowatch]"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); pg.wait_for_function("document.getElementById('sc').textContent.includes('MyAnimeList')"); assert "8,6" in pg.inner_text("#sc") and "Sem nota" in pg.inner_text("#sc"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("[data-v=ok]")
     # dados salvos pela versão anterior, sem a data: completa sozinho ao abrir
-    pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i){delete i[k].nx;delete i[k].up}localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.click("text=Em dia"); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
+    pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i){delete i[k].nx;delete i[k].up}localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.click("[data-v=ok]"); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
     # visto + nota gravados no Simkl
-    pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); assert "Série <i>A" in pg.inner_text("#foot")
+    pg.click("[data-v=watching]"); pg.click("[data-svc='HBO Max']"); assert "Série <i>A" in pg.inner_text("#foot")
     pg.click("#foot [data-mark]"); assert not posts("/sync/history"); pg.click("#foot [data-mark]"); pg.wait_for_selector(".ns"); assert "T2 E4 visto" in pg.inner_text("#body"); assert pg.is_disabled("#keep")
     pg.click("[data-g='8']"); pg.click("#keep"); toast("Nota 8 salva")
     assert posts("/sync/history")==[{"shows":[{"ids":{"simkl":10},"seasons":[{"number":2,"episodes":[{"number":4}]}]}]}]
@@ -162,11 +174,20 @@ with sync_playwright() as pw:
     pg.click("#want"); toast("Adicionado"); pg.wait_for_function("JSON.parse(localStorage.getItem('op.items')).some(i=>i.id===40)")
     assert posts("add-to-list")[-1]=={"movies":[{"to":"plantowatch","title":"Novo <b>Filme","year":2026,"ids":{"tmdb":"400"}}]}
     pg.click("#close") if pg.locator("dialog[open]").count() else None
-    pg.click("#search [data-back]"); pg.wait_for_selector("#search",state="hidden"); pg.click("text=Quero ver"); pg.wait_for_selector("[data-svc=MUBI]"); pg.click("[data-svc=MUBI]"); pg.click("#foot [data-id]"); pg.click("#drop"); assert not posts("history/remove"); pg.click("#drop"); toast("Retirado")
+    pg.click("#search [data-back]"); pg.wait_for_selector("#search",state="hidden"); pg.click("[data-area=film]"); pg.wait_for_selector("[data-svc=MUBI]"); pg.click("[data-svc=MUBI]"); pg.click("#foot [data-id]"); pg.click("#drop"); assert not posts("history/remove"); pg.click("#drop"); toast("Retirado")
     assert posts("history/remove")==[{"movies":[{"ids":{"simkl":40}}]}]; pg.wait_for_selector("#deck",state="hidden"); pg.wait_for_timeout(1500)
+    pg.click("[data-area=tv]")
     # novidade: o filme entra em outro serviço
     st["film_on"]=["Netflix","Globoplay"]; pg.click("#cfg"); pg.click("#again"); synced(); pg.wait_for_selector("#newsrow .nw"); assert "Globoplay" in pg.inner_text("#newsrow"); shot()
     assert [x["s"] for x in stored("news")]==["Globoplay"]; pg.click("[data-go=news]"); assert "Globoplay, hoje" in pg.inner_text("#nlist"); pg.click("#news [data-back]")
+    # já vi: dados reais, título em português, nota, desmarcar episódio (nunca a série inteira) e filme
+    pg.click("[data-area=seen]"); pg.wait_for_selector("#hlist .er"); t=pg.inner_text("#hlist"); assert "Older" in t and "Novembro de 2026" in t and "Outubro de 2026" in t, t
+    pg.click("[data-h=fnorate]"); assert "Older" not in pg.inner_text("#hlist"); pg.click("[data-h=k]"); shot()
+    k=len(posts("/sync/ratings")); pg.click("[data-rate='21']"); pg.click("[data-g='7']"); pg.click("#keep"); toast("Nota 7"); assert posts("/sync/ratings")[k:]==[{"movies":[{"rating":7,"ids":{"simkl":21}}]}] and stored("past")["21"]["rate"]==7
+    k=len(posts("history/remove")); pg.click("#hlist [data-id='10']"); pg.click("#undo"); assert len(posts("history/remove"))==k; pg.click("#undo"); toast("desmarcado")
+    assert posts("history/remove")[k:]==[{"shows":[{"ids":{"simkl":10},"seasons":[{"number":2,"episodes":[{"number":4}]}]}]}]; pg.wait_for_timeout(1500); synced()
+    pg.click("#hlist [data-id='21']"); pg.wait_for_timeout(500); pg.click("#undo"); pg.click("#undo"); toast("Retirado do seu hist"); assert posts("history/remove")[-1]=={"movies":[{"ids":{"simkl":21}}]}; pg.wait_for_timeout(1500); synced(); assert "21" not in stored("past")
+    pg.click("[data-area=tv]")
     # visto direto no Simkl: o app pede a nota ao sincronizar
     st.update(last=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),ep=6); st["act"]+=1
     pg.click("#sync"); pg.wait_for_selector(".ns"); assert "Episódio visto" in pg.inner_text("#body"); pg.click("#later"); synced()
@@ -194,7 +215,7 @@ with sync_playwright() as pw:
     pg.click("#cfg"); assert pg.get_attribute("[data-theme-set=light]","aria-pressed")=="true"; pg.click("[data-theme-set=dark]"); pg.emulate_media(color_scheme="light"); assert bg()==K; pg.click("[data-theme-set='']"); assert bg()==W; pg.click("#close")
     assert all("client_id=cid&app-name=onde-passa" in l[2] for l in log if "simkl.com/sync" in l[1])
     for w,h,cs in((360,640,"dark"),(1100,800,"light")):
-        pg.set_viewport_size({"width":w,"height":h}); pg.emulate_media(color_scheme=cs); shot(); pg.click("text=Assistindo"); pg.click("[data-svc=Netflix]"); shot()
+        pg.set_viewport_size({"width":w,"height":h}); pg.emulate_media(color_scheme=cs); shot(); pg.click("[data-v=watching]"); pg.click("[data-svc=Netflix]"); shot()
         assert pg.evaluate("document.documentElement.scrollWidth")==w; pg.go_back()
 assert not errs, errs
 print("OK")

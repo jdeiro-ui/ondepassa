@@ -35,6 +35,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;min-height:46px;border-bottom:3px solid transparent;color:var(--soft)}.tabs [aria-pressed=true]{border-color:currentColor;color:var(--ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px 20px 0}.chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);font-size:15px;font-weight:600}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#nav{position:fixed;inset:auto 0 0;z-index:4;display:flex;max-width:720px;margin:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+#nav button{flex:1;min-height:56px;display:grid;place-items:center;align-content:center;gap:3px;border-radius:16px;font-size:14px;font-weight:600;color:var(--soft)}#nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#nav [aria-pressed=true]{color:var(--hot);font-weight:800}
+.hs{padding:10px 20px 0}#hlist{padding:10px 12px 0}.mo{font-size:19px;padding:20px 8px 8px}.ck b{font-size:19px}
 #list{padding:16px 12px 0}#list>.seg{margin:0 8px 14px}
 .mini i{display:flex;gap:4px;margin:0 auto 0 12px}.mini .p{width:28px;border-radius:5px}.mini .p b{display:none}
 .eh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px;font-size:15px;color:var(--soft)}.eh button{flex:none;min-height:44px;font-weight:600;color:var(--ink);text-align:right}
@@ -104,8 +107,8 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .ns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:20px}.ns button{min-height:54px;border-radius:14px;background:var(--card);font-size:21px;font-weight:800}.ns [aria-pressed=true]{background:var(--hot);color:var(--hotink)}
 label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
 .code{font:700 32px/1.2 ui-monospace,monospace;text-align:center;padding:14px;letter-spacing:2px}.err{color:var(--hot);font-weight:600}
-footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
-#toast{position:fixed;bottom:24px;left:16px;right:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#15151a;color:#fff;border:1px solid #fff3;padding:12px 18px;border-radius:16px;z-index:9;font-weight:600}
+footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
+#toast{position:fixed;bottom:88px;left:16px;right:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#15151a;color:#fff;border:1px solid #fff3;padding:12px 18px;border-radius:16px;z-index:9;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -121,11 +124,13 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
     <div class="note" id="tip" hidden><p><strong>Não digite as chaves de novo.</strong> Entre com Google para guardar sua conexão e usar o app em outros aparelhos.</p><div class="acts"><button class="btn" data-login>Entrar com Google</button><button class="btn alt" id="notip">Agora não</button></div></div>
     <button class="find" id="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5"/></svg>Buscar ou adicionar títulos</button>
     <div id="newsrow"></div>
-    <div class="tabs" id="tabs"><button data-v="watching">Assistindo</button><button data-v="ok">Em dia</button><button data-v="plantowatch">Quero ver</button><button data-v="hold">Em pausa</button></div>
+    <div class="tabs" id="tabs"></div>
     <div class="chips" id="kinds"></div>
     <div id="list"></div>
+    <section id="seen" hidden><div class="hs"><input type="search" id="hq" placeholder="Buscar no que já vi" aria-label="Buscar no que já vi" autocomplete="off"></div><div class="chips" id="hchips"></div><div id="hlist"></div></section>
   </main>
   <footer>Listas: <a href="https://simkl.com" target="_blank" rel="noopener">Simkl</a>. Disponibilidade no Brasil: <a href="https://www.justwatch.com/br" target="_blank" rel="noopener">JustWatch</a>, via TMDB. This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Nota do Rotten Tomatoes: <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb</a> (CC BY-NC 4.0).</footer>
+  <nav id="nav" aria-label="Áreas"><button data-area="tv"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>Séries</button><button data-area="film"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg>Filmes</button><button data-area="seen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Já vi</button></nav>
 </div>
 <section class="screen" id="deck" hidden>
   <div class="bar"><button class="ico" data-back aria-label="Voltar para a carteira"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="dname"></h1><span id="dpos"></span><button class="ico" id="mode" aria-label="Ver todos em grade"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button></div>
@@ -148,24 +153,25 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.7";
+const DAY = 864e5, APP = "onde-passa", VER = "2.8";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
 const load = (k, d) => { try { const v = localStorage.getItem("op." + k); return v ? JSON.parse(v) : mem[k] ?? d; } catch { return mem[k] ?? d; } };
-const save = (k, v) => { mem[k] = v; try { localStorage.setItem("op." + k, JSON.stringify(v)); } catch {} };
+const save = (k, v) => { mem[k] = v; try { localStorage.setItem("op." + k, JSON.stringify(v)); return true; } catch { return false; } };
 
-const DATA = 2;                       // formato dos dados salvos; mudar força uma leitura completa
+const DATA = 3;                       // formato dos dados salvos; mudar força uma leitura completa
 let keys = load("keys", {});          // {simkl, tmdb}
 let token = load("token", null);      // {access, refresh, exp, scope}
 let items = load("items", []);        // só títulos ativos
-let past = load("past", {});          // concluídos e abandonados: id -> {k, n, st}
+let past = load("v", 0) === DATA ? load("past", {}) : {}; // concluídos e abandonados: id -> título + {k, n, st}
+let pt = load("pt", {});              // título e cartaz em português dos já vistos: id -> {t, img}
 let snap = load("v", 0) === DATA ? load("snap", null) : null; // último /sync/activities
 let info = load("info", {});          // cache TMDB
 let news = load("news", []);          // {id, s, at}: título da lista que entrou em um serviço
 let off = load("off", []);            // serviços desligados
 let lastSync = load("last", 0);
-let view = "watching", kind = "", term = "";
+let area = history.state?.area || "tv", view = area === "film" ? "can" : "watching", kind = "", term = "";
 let demo = !token, syncing = false, pairing = 0;
 let toRate = []; const own = new Set(); // vistos à espera de nota; marcados pelo próprio app
 
@@ -191,7 +197,7 @@ const flush = () => flushing = flushing.catch(() => {}).then(async () => {
 });
 function push(...f) { if (!load("uid", "")) return; dirty = [...new Set([...dirty, ...f])]; save("dirty", dirty); flush().catch(() => {}); }
 function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} } }
-const LISTA = ["token", "items", "snap", "info", "last", "past", "news"];
+const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt"];
 async function adopt(u) { // junta o que está neste navegador com o que está na conta
   const was = load("uid", "");
   if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); }
@@ -278,7 +284,7 @@ function rows(res) {
     const m = r.show || r.movie; if (!m?.ids) continue;
     out.push({ id: m.ids.simkl ?? m.ids.simkl_id, type, film: type === "movies" || r.anime_type === "movie", status: r.status, title: m.title, year: m.year,
       poster: m.poster, slug: m.ids.slug, tmdb: m.ids.tmdb, imdb: m.ids.imdb, tvdb: m.ids.tvdb, next: r.next_to_watch || null,
-      seen: r.watched_episodes_count || 0, total: r.total_episodes_count || 0, added: r.added_to_watchlist_at || "", last: r.last_watched_at || "",
+      seen: r.watched_episodes_count || 0, total: r.total_episodes_count || 0, added: r.added_to_watchlist_at || "", last: r.last_watched_at || "", lw: r.last_watched || "",
       rate: r.user_rating || 0, rated: r.user_rated_at || "" });
   }
   return out;
@@ -288,7 +294,7 @@ const key = (film, id) => (film ? "movie:" : "tv:") + id;
 function merge(list) {
   const map = new Map(items.map(i => [i.id, i]));
   for (const i of list) if (ACTIVE.includes(i.status)) { map.set(i.id, i); delete past[i.id]; }
-    else { map.delete(i.id); past[i.id] = { k: i.tmdb ? key(i.film, i.tmdb) : "", n: plain(i.title) + "|" + i.year, st: i.status }; }
+    else { map.delete(i.id); const o = past[i.id] || {}; past[i.id] = { ...i, last: i.last || o.last || "", lw: i.lw || o.lw || "", seen: i.seen || o.seen || 0, k: i.tmdb ? key(i.film, i.tmdb) : "", n: plain(i.title) + "|" + i.year, st: i.status }; }
   items = [...map.values()];
 }
 /* Vistos fora do app (no Simkl) desde a última leitura entram na fila de notas */
@@ -315,7 +321,7 @@ async function doPull() {
     if (stamp(act, "rated_at") !== stamp(snap, "rated_at")) got.push(...rows(await simkl("/sync/ratings", { date_from: snap.all })));
   }
   merge(got); if (snap?.all) watched(got, old);
-  snap = act; save("items", items); save("past", past); save("snap", snap); save("v", DATA);
+  snap = act; save("items", items); if (save("past", past)) { save("snap", snap); save("v", DATA); } else wipe(["snap"]); // sem espaço: relê tudo na próxima abertura
 }
 /* Gravações: o Simkl responde 201 mesmo quando não reconhece o título */
 const canWrite = () => /media:write/.test(token?.scope || "");
@@ -412,7 +418,8 @@ async function enrich(force) {
   } };
   await Promise.all(Array.from({ length: 6 }, work));
   const ids = new Set(items.map(i => String(i.id)));
-  for (const k in info) if (!ids.has(k)) delete info[k];
+  for (const k in info) if (!ids.has(k)) { if (past[k] && info[k].t) pt[k] = { t: info[k].t, img: info[k].img }; delete info[k]; }
+  save("pt", pt);
   news = news.filter(n => ids.has(String(n.id)) && Date.now() - n.at < 60 * DAY);
   save("info", info); save("news", news);
   if (fatal) throw fatal;
@@ -437,35 +444,36 @@ async function sync(force) {
 const reread = () => pull().then(() => { draw(); return enrich(); }).catch(() => {}).then(() => { if (!syncing) idle(); draw(); });
 
 /* ---------- tela ---------- */
-const KINDS = [["", "Tudo"], ["film", "Filmes"], ["shows", "Séries"], ["anime", "Animes"]];
+const KINDS = [["", "Tudo"], ["shows", "Séries"], ["anime", "Animes"]];
 const COL = ["#40645b", "#8b3f2e", "#33507a", "#7a5a1f", "#5a3f6b", "#2f6470"];
 const BRAND = { Netflix: "#b3121d", "Prime Video": "#0a5fb4", "HBO Max": "#5227b8", Globoplay: "#c43a12", "Apple TV": "#2b2b33", "Apple TV+": "#2b2b33", "Disney+": "#0b4a63", Crunchyroll: "#a84a00", "Paramount+": "#0a48c4", MUBI: "#22313f", Telecine: "#7d1440" };
 const NONE = "-", WAIT = "?", LABEL = { [NONE]: "Sem streaming", [WAIT]: "Ainda consultando" };
 const color = n => LABEL[n] ? "#5b5b66" : BRAND[n.replace(/ \(canal .*/, "")] || COL[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];
 const num = s => { const m = s?.match(/(?:S(\d+))?E(\d+)/i); return m ? { s: +(m[1] || 1), e: +m[2] } : null; };
 const ep = s => { const n = num(s); return n ? `T${n.s} E${n.e}` : s || ""; };
-const name = i => info[i.id]?.t || i.title;
+const name = i => info[i.id]?.t || pt[i.id]?.t || i.title;
 const on = i => (info[i.id]?.on || []).filter(o => !off.includes(o.n));
 const logo = (p, c = "") => p ? `<img alt="" class="${c}" loading="lazy" src="https://image.tmdb.org/t/p/w92${esc(p)}">` : "";
-const art = (i, w = 342) => info[i.id]?.img ? `https://image.tmdb.org/t/p/w${w}${info[i.id].img}` : i.poster ? `https://wsrv.nl/?url=https://simkl.in/posters/${i.poster}_m.webp&q=90` : "";
+const art = (i, w = 342) => (info[i.id]?.img || pt[i.id]?.img) ? `https://image.tmdb.org/t/p/w${w}${info[i.id]?.img || pt[i.id].img}` : i.poster ? `https://wsrv.nl/?url=https://simkl.in/posters/${i.poster}_m.webp&q=90` : "";
 const pic = (nm, src, n = 0) => `<span class="p" style="--k:${COL[Number(n) % 6 || 0]}"><b>${esc(nm)}</b>${src ? `<img alt="" draggable="false" loading="lazy" src="${esc(src)}">` : ""}</span>`;
 const poster = (i, w) => pic(name(i), art(i, w), i.id);
-const byId = id => items.find(x => String(x.id) === String(id));
+const active = id => items.find(x => String(x.id) === String(id)), byId = id => active(id) || past[id];
 const LISTS = { watching: "Assistindo", plantowatch: "Quero ver", hold: "Em pausa", completed: "Já visto", dropped: "Abandonado" };
 
-// "Assistindo" só mostra o que já tem episódio disponível para ver
-const inTab = () => items.filter(i => view === "ok" ? caught(i) : i.status === view && (view !== "watching" || i.next));
+// Séries: "Para ver" só mostra o que já tem episódio lançado. Filmes: "Disponíveis agora" ou "Sem streaming"
+const TABS = { tv: [["watching", "Para ver"], ["ok", "Em dia"], ["plantowatch", "Quero começar"], ["hold", "Em pausa"]], film: [["can", "Disponíveis agora"], ["wait", "Sem streaming"]], seen: [] };
+const inTab = () => area === "film" ? items.filter(i => i.film && (view === "can") === (!info[i.id] || on(i).length > 0)) : items.filter(i => !i.film && (view === "ok" ? caught(i) : i.status === view && (view !== "watching" || i.next)));
 const soon = i => { const n = info[i.id]?.nx; return n && new Date(n.d + "T23:59:59") >= new Date() ? n : null; };
 const day = d => { const t = new Date(d + "T12:00"), n = Math.round((t - new Date().setHours(12, 0, 0, 0)) / DAY);
   return n === 0 ? "hoje" : n === 1 ? "amanhã" : n === -1 ? "ontem" : (n > 1 && n < 7 ? t.toLocaleDateString("pt-BR", { weekday: "long" }) + ", " : "") + t.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(Math.abs(n) > 300 ? { year: "numeric" } : {}) }); };
 const coming = i => { const n = soon(i); return !info[i.id] || (info[i.id].nx === undefined && !info[i.id].miss) ? "Consultando a data…" : n ? `T${n.s} E${n.e}: ${day(n.d)}` : info[i.id].end ? "Série encerrada" : "Sem data anunciada"; };
-const isK = (i, k) => !k || (k === "film" ? i.type === "movies" : i.type === k);
+const isK = (i, k) => !k || i.type === k;
 const shown = () => inTab().filter(i => isK(i, kind)).sort((a, b) => view === "ok" ? (soon(a)?.d || (info[a.id]?.end ? "z" : "y")).localeCompare(soon(b)?.d || (info[b.id]?.end ? "z" : "y")) || b.last.localeCompare(a.last) : view === "watching" ? b.last.localeCompare(a.last) : b.added.localeCompare(a.added));
 const at = (i, s) => s === WAIT ? !info[i.id] : s === NONE ? info[i.id] && !on(i).length : on(i).some(o => o.n === s);
 const freshNews = () => { // um cartão por título, o mais recente primeiro
   const m = new Map();
   for (const n of [...news].sort((a, b) => b.at - a.at)) {
-    const i = byId(n.id); if (!i || Date.now() - n.at > 30 * DAY || !on(i).some(o => o.n === n.s)) continue;
+    const i = active(n.id); if (!i || Date.now() - n.at > 30 * DAY || !on(i).some(o => o.n === n.s)) continue;
     if (m.has(i.id)) m.get(i.id).s.push(n.s); else m.set(i.id, { i, s: [n.s], at: n.at });
   }
   return [...m.values()];
@@ -483,35 +491,88 @@ function place4(i) { // onde passa, sempre por extenso
 }
 function row(i) {
   const n = left(i), t = newest(i);
-  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en"><b>${esc(ep(i.next))}</b>${n ? (n > 1 ? `${n} para ver` : "1 para ver") : ""}</span><span class="ps">${place4(i)}</span>${t ? `<small>${n > 1 ? "Último lançado: " : "Lançado: "}${esc(day(local(new Date(t))))}</small>` : ""}</span></button>${canMark(i) ? `<button class="ck" data-mark="${esc(i.id)}" aria-label="${seenLabel(i)} de ${esc(name(i))}">${CK}</button>` : ""}</div>`;
+  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en">${i.film ? esc(facts2(i.year, true, { ...info[i.id], g: info[i.id]?.g?.slice(0, 1) })) : `<b>${esc(ep(i.next))}</b>`}${n ? (n > 1 ? `${n} para ver` : "1 para ver") : ""}</span><span class="ps">${place4(i)}</span>${t ? `<small>${n > 1 ? "Último lançado: " : "Lançado: "}${esc(day(local(new Date(t))))}</small>` : ""}</span></button>${canMark(i) ? `<button class="ck" data-mark="${esc(i.id)}" aria-label="${seenLabel(i)} de ${esc(name(i))}">${CK}</button>` : ""}</div>`;
 }
 function episodeList(l) {
   const t = l.reduce((a, i) => a + left(i), 0);
   l = [...l].sort((a, b) => (sortBy === "few" ? (left(a) || 1e6) - (left(b) || 1e6) : 0) || newest(b) - newest(a) || b.last.localeCompare(a.last));
   return `<div class="eh"><span>${t ? `${t} ${t > 1 ? "episódios" : "episódio"} para ver` : ""}</span><button data-sort="${sortBy === "few" ? "new" : "few"}">Ordem: ${sortBy === "few" ? "faltam menos" : "mais recentes"}</button></div>${l.map(row).join("")}`;
 }
-const LAY = () => `<div class="seg" role="group" aria-label="Como mostrar">${[["ep", "Por episódio"], ["svc", "Por serviço"]].map(([v, n]) => `<button data-lay="${v}" aria-pressed="${v === lay}">${n}</button>`).join("")}</div>`;
+const LAY = () => `<div class="seg" role="group" aria-label="Como mostrar">${[["ep", view === "watching" ? "Por episódio" : "Lista"], ["svc", "Por serviço"]].map(([v, n]) => `<button data-lay="${v}" aria-pressed="${v === lay}">${n}</button>`).join("")}</div>`;
 function draw() {
   $("demo").hidden = !demo; $("enter").hidden = !!user; $("go").textContent = user ? "Conectar o Simkl" : "Usar sem conta Google"; $("go").classList.toggle("alt", !user);
   $("demot").innerHTML = `<strong>Demonstração com títulos fictícios.</strong> ${user ? "Falta conectar o Simkl para ver a sua lista." : "Entre para ver a sua lista do Simkl."}`;
   $("tip").hidden = demo || !!user || !!load("uid", "") || load("notip", false);
+  for (const b of $("nav").children) b.setAttribute("aria-pressed", b.dataset.area === area);
+  for (const k of ["find", "newsrow", "tabs"]) $(k).hidden = area === "seen"; $("seen").hidden = area !== "seen";
+  if ($("tabs").dataset.a !== area) { $("tabs").dataset.a = area; $("tabs").innerHTML = TABS[area].map(([v, n]) => `<button data-v="${v}">${n}</button>`).join(""); }
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === view);
   const nw = freshNews(), x = $("newsrow").querySelector(".scr")?.scrollLeft || 0;
   $("newsrow").innerHTML = lay === "ep" ? (nw.length ? `<button class="sec mini" data-go="news">Novidades<i>${nw.slice(0, 3).map(n => poster(n.i, 92)).join("")}</i><span>Ver ${nw.length}</span></button>` : "") : nw.length ? `<button class="sec" data-go="news">Novidades<span>Ver todas</span></button><div class="scr">${nw.slice(0, 12).map(n => `<button class="nw" data-id="${esc(n.i.id)}">${poster(n.i, 185)}<span>${esc(n.s[0])}</span></button>`).join("")}</div>`
     : items.length ? `<h2 class="sec">Novidades</h2><p class="hint">Quando um título da sua lista entrar em um streaming, ele aparece aqui.</p>` : "";
   if (x) $("newsrow").querySelector(".scr").scrollLeft = x;
-  const tab = inTab(), ks = KINDS.filter(([k]) => !k || tab.some(i => isK(i, k)));
-  if (!ks.some(([k]) => k === kind)) kind = "";
+  if (area === "seen") { $("kinds").hidden = true; $("list").innerHTML = ""; drawSeen(); return screens(); }
+  $("hlist").innerHTML = "";
+  const tab = inTab(), ks = area === "film" ? [] : KINDS.filter(([k]) => !k || tab.some(i => isK(i, k)));
+  if (kind && !ks.some(([k]) => k === kind)) kind = "";
   $("kinds").innerHTML = ks.length > 2 ? ks.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === kind}">${l}</button>`).join("") : "";
   $("kinds").hidden = ks.length <= 2;
   const base = shown(), by = new Map();
   for (const i of base) for (const o of on(i)) { if (!by.has(o.n)) by.set(o.n, { ...o, l: [] }); by.get(o.n).l.push(i); }
   const ch = [...by.values()].sort((a, b) => b.l.length - a.l.length || a.n.localeCompare(b.n));
   for (const n of [NONE, WAIT]) { const l = base.filter(i => at(i, n)); if (l.length) ch.push({ n, l }); }
-  $("list").innerHTML = (base.length && view === "watching" ? LAY() : "") + (base.length && view === "watching" && lay === "ep" ? episodeList(base) : base.length && view === "ok" ? `<div class="grid" style="padding:0 8px">${base.map(i => tile(i, coming(i))).join("")}</div>` : base.length ? ch.map(c => { const [n, via] = (LABEL[c.n] || c.n).split(" (canal ");
+  $("list").innerHTML = (base.length && !["ok", "wait"].includes(view) ? LAY() : "") + (base.length && view === "watching" && lay === "ep" ? episodeList(base) : base.length && view !== "ok" && (lay === "ep" || view === "wait") ? base.map(row).join("") : base.length && view === "ok" ? `<div class="grid" style="padding:0 8px">${base.map(i => tile(i, coming(i))).join("")}</div>` : base.length ? ch.map(c => { const [n, via] = (LABEL[c.n] || c.n).split(" (canal ");
       return `<button class="w" data-svc="${esc(c.n)}" style="--c:${color(c.n)}">${logo(c.logo, "lg")}<b>${esc(n)}<small>${via ? "Canal " + esc(via.slice(0, -1)) + ", " : ""}${c.l.length} ${c.l.length > 1 ? "títulos" : "título"}</small></b><i>${c.l.slice(0, 3).map(i => poster(i, 92)).join("")}</i></button>`; }).join("")
-    : `<p class="empty">${syncing ? "Carregando sua lista…" : view === "plantowatch" ? "Nada aqui por enquanto. Use a busca para adicionar filmes e séries." : view === "watching" && items.some(caught) ? "Nenhum episódio pendente. Suas séries estão na aba Em dia." : "Nada aqui por enquanto."}</p>`);
+    : `<p class="empty">${syncing ? "Carregando sua lista…" : area === "film" ? (view === "can" && items.some(i => i.film) ? "Nenhum filme da sua lista está nos seus serviços agora." : view === "wait" && items.some(i => i.film) ? "Todos os filmes da sua lista estão disponíveis." : "Nada aqui por enquanto. Use a busca para adicionar filmes.") : view === "plantowatch" ? "Nada aqui por enquanto. Use a busca para adicionar séries." : view === "watching" && items.some(caught) ? "Nenhum episódio pendente. Suas séries estão na aba Em dia." : "Nada aqui por enquanto."}</p>`);
+  screens();
+}
+function screens() {
   if (scr.to === "deck") drawDeck(); if (scr.to === "news") drawNews(); if (scr.to === "search") drawSearch();
+}
+
+/* ---------- já vi ---------- */
+let hk = "", hf = "", hsort = "new", hterm = "", hmax = 60, hfound = new Set(), htimer;
+const when = i => i.last || i.rated || i.added || "";
+function seenList() {
+  const t = plain(hterm);
+  return [...Object.values(past), ...items.filter(i => !i.film && i.seen > 0 && (i.status === "watching" || i.status === "hold"))]
+    .filter(i => (hf === "drop") === (i.status === "dropped") && (hf !== "norate" || !i.rate) && (!hk || i.film === (hk === "film")) && (!t || plain(name(i) + " " + i.title).includes(t) || (i.tmdb && hfound.has(key(i.film, i.tmdb)))))
+    .sort((a, b) => (hsort === "rate" ? b.rate - a.rate : 0) || when(b).localeCompare(when(a)));
+}
+function seenRow(i) {
+  const d = when(i), e = i.seen > 1 ? i.seen + " episódios" : i.seen ? "1 episódio" : "";
+  return `<div class="er"><button data-id="${esc(i.id)}">${poster(i, 185)}<span><strong>${esc(name(i))}</strong><span class="en">${esc([i.film ? "Filme" : i.type === "anime" ? "Anime" : "Série", i.film ? i.year : e].filter(Boolean).join(", "))}</span>${ACTIVE.includes(i.status) ? `<span class="ps"><span class="pl no">${i.status === "hold" ? "Em pausa" : "Assistindo"}</span></span>` : ""}${i.last ? `<small>${i.film ? "Visto: " : "Último episódio: "}${esc(day(local(new Date(d))))}</small>` : ""}</span></button><button class="ck" data-rate="${esc(i.id)}" aria-label="${i.rate ? `Sua nota: ${i.rate}. Mudar` : "Dar nota"} para ${esc(name(i))}">${i.rate ? `<b>${i.rate}</b>` : "Nota"}</button></div>`;
+}
+function drawSeen() {
+  $("hchips").innerHTML = [["k", "", "Tudo"], ["k", "film", "Filmes"], ["k", "tv", "Séries"], ["f", "norate", "Sem nota"], ["f", "drop", "Abandonados"]].map(([g, v, n]) => `<button data-h="${g}${v}" aria-pressed="${g === "f" ? hf === v : v ? hk === v : !hk && !hf}">${n}</button>`).join("");
+  const l = seenList(), cut = l.slice(0, hmax); let head = null;
+  const title = i => { if (hsort === "rate") return i.rate ? "Nota " + i.rate : "Sem nota"; const d = when(i); if (!d) return "Sem data"; const m = new Date(d).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return m[0].toUpperCase() + m.slice(1); };
+  $("hlist").innerHTML = l.length ? `<div class="eh"><span>${l.length} ${l.length > 1 ? "títulos" : "título"}</span><button data-h="s">Ordem: ${hsort === "rate" ? "melhores notas" : "mais recentes"}</button></div>`
+    + cut.map(i => { const h = title(i), x = h !== head ? `<h2 class="mo">${esc(h)}</h2>` : ""; head = h; return x + seenRow(i); }).join("") + (l.length > hmax ? `<button class="btn alt" data-h="m" style="width:100%;margin-top:12px">Mostrar mais</button>` : "")
+    : `<p class="empty">${syncing && !snap ? "Carregando seu histórico…" : hterm ? "Você ainda não marcou nenhum título com esse nome como visto." : "Nada aqui por enquanto."}</p>`;
+  names(cut);
+}
+let naming = false; const unnamed = new Set();
+async function names(l) { // títulos e cartazes em português, só dos que estão na tela
+  if (naming || demo) return; const todo = l.filter(i => !info[i.id]?.t && !pt[i.id] && i.tmdb && !unnamed.has(i.id)); if (!todo.length) return;
+  naming = true;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const i = todo.shift(); try { const d = await tmdb((i.film ? "/movie/" : "/tv/") + i.tmdb); pt[i.id] = d ? { t: d.title || d.name, img: d.poster_path } : {}; } catch { unnamed.add(i.id); } } }));
+  naming = false; save("pt", pt); if (area === "seen") draw();
+}
+function seekSeen() { // o título guardado pode estar em inglês: o TMDB encontra pelo nome em português
+  clearTimeout(htimer); hfound = new Set(); hmax = 60; draw(); const t = hterm; if (t.length < 2 || demo) return;
+  htimer = setTimeout(async () => { try { const d = await tmdb("/search/multi", { query: t }); if (t !== hterm) return; hfound = new Set((d?.results || []).map(x => key(x.media_type === "movie", x.id))); draw(); } catch {} }, 400);
+}
+/* Desmarcar: filme sai do histórico; série só perde o último episódio visto. Nunca enviar série sem episódio: o Simkl apagaria todo o histórico dela */
+const undoable = i => (demo || canWrite()) && (i.film ? i.status === "completed" : !!num(i.lw));
+async function undo(i) {
+  const n = num(i.lw);
+  if (demo) { if (i.film) delete past[i.id]; else { i.lw = n.e > 1 ? `S${n.s}E${n.e - 1}` : ""; i.seen--; } toast("Desmarcado (só na demonstração)"); draw(); return true; }
+  try {
+    const ids = { simkl: i.id }, d = await write("/sync/history/remove", i.film ? { [group(i)]: [{ ids }] } : { shows: [{ ids, seasons: [{ number: n.s, episodes: [{ number: n.e }] }] }] });
+    if (!(i.film ? (d.deleted?.movies || d.deleted?.shows) : d.deleted?.episodes)) throw Error("O Simkl não desmarcou este título. Tente por lá.");
+    if (i.film) { delete past[i.id]; save("past", past); } toast(i.film ? "Retirado do seu histórico" : ep(i.lw) + " desmarcado"); draw(); reread(); return true;
+  } catch (e) { toast(e instanceof TypeError ? "Sem conexão. Nada foi salvo." : e.message); }
 }
 
 document.addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.remove(); }, true);
@@ -525,9 +586,15 @@ function show(s) {
   paintTheme(); $("home").inert = !!scr.to; document.body.classList.toggle("lock", !!scr.to);
   draw();
 }
-function go(s) { history.pushState(s, ""); pos = 0; gridOn = false; $("stage").textContent = ""; cards.clear(); show(s); }
+function setArea(a) {
+  if (a === area) return scrollTo(0, 0);
+  if (a === "tv" && history.state?.area) return history.back(); // o botão voltar também leva a Séries
+  history[area === "tv" ? "pushState" : "replaceState"]({ area: a }, ""); enter(a); show();
+}
+function enter(a) { if (a === area) return; area = a; view = a === "film" ? "can" : "watching"; kind = ""; scrollTo(0, 0); }
+function go(s) { history.pushState(area === "tv" ? s : { ...s, area }, ""); pos = 0; gridOn = false; $("stage").textContent = ""; cards.clear(); show(s); }
 const back = () => { if (history.state?.to) history.back(); else show(); };
-addEventListener("popstate", e => show(e.state?.to ? e.state : null));
+addEventListener("popstate", e => { enter(e.state?.area || "tv"); show(e.state?.to ? e.state : null); });
 
 /* ---------- baralho ---------- */
 let pos = 0, gridOn = false, deck = [], sure = 0;
@@ -620,7 +687,7 @@ async function want(r) { // marca interesse: entra em "Quero ver" no Simkl
   adding.add(k); drawSearch();
   try {
     await write("/sync/add-to-list", { [r.film ? "movies" : "shows"]: [{ to: "plantowatch", title: r.o || r.t, ...(r.y ? { year: r.y } : {}), ids: { tmdb: String(r.tid) } }] });
-    mineNow.add(k); toast("Adicionado a Quero ver"); await pull().catch(() => {}); reread();
+    mineNow.add(k); toast(r.film ? "Adicionado aos seus filmes" : "Adicionado a Quero começar"); await pull().catch(() => {}); reread();
   } catch (e) { toast(e instanceof TypeError ? "Sem conexão. Nada foi salvo." : e.message); }
   adding.delete(k); draw();
 }
@@ -646,7 +713,7 @@ function setTheme(t) { save("theme", t); paintTheme(); }
 sysDark.addEventListener("change", paintTheme);
 const THEMES = `<h3>Aparência</h3><div class="seg">${[["", "Automático"], ["light", "Claro"], ["dark", "Escuro"]].map(([v, n]) => `<button data-theme-set="${v}">${n}</button>`).join("")}</div>`;
 function open(html, part) { $("body").innerHTML = html; dlg.classList.toggle("part", !!part); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
-const canMark = i => demo || (canWrite() && (i.type === "movies" || (!i.film && num(i.next))));
+const canMark = i => ACTIVE.includes(i.status) && (demo ? i.film || !!i.next : canWrite() && (i.type === "movies" || (!i.film && num(i.next))));
 const seenLabel = i => i.film ? "Já vi este filme" : "Já vi " + esc(ep(i.next));
 const where = (c, o, s) => `<h3>${s && !c.part ? `Onde ver a temporada ${s}` : "Onde assistir"}</h3>
   ${o.length ? o.map(x => `<div class="sv">${logo(x.logo)}<span>${esc(x.n)}</span>${x.free ? '<small class="soft">grátis</small>' : ""}</div>`).join("") : `<p>${c.at || c.tid ? "Não está em nenhum dos seus serviços no Brasil agora." : "Ainda não consultado."}</p>`}
@@ -732,28 +799,36 @@ async function fillTrailer(x, title, year) {
   b.lastChild.textContent = r ? r.t : "Buscar trailer no YouTube";
 }
 const TR = `<div class="acts"><a class="btn alt tr" id="tr" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Procurando trailer…</span></a></div>`;
+async function late(i) { // já visto: consulta onde assistir só ao abrir
+  const me = $("body").firstChild; try { const c = await facts(i.film, await findId(i)); info[i.id] = { ...(c || { miss: 1, on: [] }), at: Date.now(), s: 0 }; } catch { return; }
+  if (dlg.open && $("body").firstChild === me) { const y = dlg.scrollTop; detail(i); dlg.scrollTop = y; }
+}
 function detail(i) {
+  const old = !ACTIVE.includes(i.status);
   const c = info[i.id] || {}, path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
   open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}${SC}${i.film && !demo ? TR : ""}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
   ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
+  ${old ? `<p><strong>${LISTS[i.status] || "No seu Simkl"}${i.last ? ": " + esc(day(local(new Date(i.last)))) : ""}</strong>${!i.film && i.seen ? ` <span class="soft">(${i.seen} ${i.seen > 1 ? "episódios" : "episódio"})</span>` : ""}</p>` : ""}
   ${where(c, on(i), season(i))}
-  ${i.film ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
-  <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
-  ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}</div>`);
+  ${i.film || old ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
+  <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
+  ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}${undoable(i) ? `<button class="btn alt" id="undo">${i.film ? "Desmarcar como visto" : "Desmarcar " + esc(ep(i.lw))}</button>` : ""}</div>`);
+  if (old && !demo && !info[i.id]) late(i);
+  if ($("undo")) $("undo").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = i.film ? "Confirmar: tirar do histórico" : "Confirmar: não vi " + ep(i.lw); return; } b.disabled = true; if (await undo(i)) dlg.close(); else b.disabled = false; };
   fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
   if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
 }
 async function preview(r) { // título que ainda não está na lista
-  const i = have(r); if (i) return detail(i);
+  const i = have(r) || was(r); if (i) return detail(i);
   open(`${hero("", r.t, "")}<p>Consultando…</p>`); const me = $("body").firstChild;
   let c; try { c = await facts(r.film, r.tid); } catch (e) { if ($("body").firstChild === me) open(`${hero("", r.t, "")}<p>${esc(e instanceof TypeError ? "Sem conexão. Tente de novo." : e.message)}</p>`); return; }
   if (!dlg.open || $("body").firstChild !== me) return;
-  c ||= { on: [], tid: r.tid }; const w = was(r);
+  c ||= { on: [], tid: r.tid };
   open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}
-  <div class="acts">${w ? `<p>${LISTS[w.st] || "No seu Simkl"}</p>` : `<button class="btn" id="want">Quero ver</button>`}</div>`);
+  <div class="acts"><button class="btn" id="want">Quero ver</button></div>`);
   fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
@@ -770,7 +845,7 @@ async function tapSeen(b) {
 }
 async function mark(i) {
   const n = num(i.next);
-  if (demo) { if (i.film) items = items.filter(x => x !== i); else { i.next = `S${n.s}E${n.e + 1}`; i.seen++; } return; }
+  if (demo) { if (i.film) { items = items.filter(x => x !== i); past[i.id] = { ...i, status: "completed", st: "completed", last: new Date().toISOString() }; } else { i.next = `S${n.s}E${n.e + 1}`; i.seen++; } return; }
   const ids = { simkl: i.id };
   const r = await simkl("/sync/history", {}, i.film ? { movies: [{ ids }] } : { shows: [{ ids, seasons: [{ number: n.s, episodes: [{ number: n.e }] }] }] });
   if (!(i.film ? r.added?.movies : r.added?.episodes)) throw Error("O Simkl não reconheceu este título. Marque por lá.");
@@ -789,7 +864,7 @@ function grade(i, what) { // a nota do Simkl vale para o título inteiro
     try { if (!demo) await write("/sync/ratings", { [group(i)]: [{ rating: g, ids: { simkl: i.id } }] }); }
     catch (x) { b.disabled = false; b.textContent = "Tentar de novo"; return toast(x instanceof TypeError ? "Sem conexão. Nada foi salvo." : x.message); }
     i.rate = g; const now = byId(i.id); if (now) now.rate = g;
-    if (!demo) save("items", items); if (b.isConnected) dlg.close(); toast(demo ? "Nota salva (só na demonstração)" : `Nota ${g} salva no Simkl`); draw();
+    if (!demo) { save("items", items); save("past", past); } if (b.isConnected) dlg.close(); toast(demo ? "Nota salva (só na demonstração)" : `Nota ${g} salva no Simkl`); draw();
   };
 }
 function askNext() { if (!dlg.open && toRate.length) { const { i, what } = toRate.pop(); grade(i, what); } }
@@ -860,6 +935,8 @@ function startDemo() {
   info[14].nx = { d: new Date(Date.now() + 5 * DAY).toLocaleDateString("sv"), s: 2, e: 1 }; info[15].nx = null;
   [[1, 4, 0], [2, 7, 2], [3, 3, 4], [4, 5, 1], [5, 9, 9]].forEach(([id, e, d]) => { const n = num(items[id - 1].next); info[id].up = Array.from({ length: e - n.e + 1 }, (_, k) => [n.s, n.e + k, Date.now() - (d + e - n.e - k) * DAY]); });
   news = [[6, 0], [10, 1], [8, 3]].map(([id, d]) => ({ id, s: info[id].on[0].n, at: Date.now() - d * DAY }));
+  [["O Farol de Vidro", "movies", 9, 3], ["Cidade Submersa", "shows", 8, 12], ["Meia-Volta", "movies", 0, 40], ["Aurora Negra", "shows", 10, 75]].forEach(([title, type, rate, d], n) => { const id = 21 + n, f = type === "movies", t = new Date(Date.now() - d * DAY).toISOString();
+    past[id] = { id, title, type, film: f, status: "completed", st: "completed", year: 2024, rate, rated: "", seen: f ? 0 : 16, total: f ? 0 : 16, last: t, added: "", lw: f ? "" : "S02E08", next: null, n: "", k: "" }; info[id] = { t: title, on: [{ n: "Netflix" }], sum: "Título fictício, só para mostrar como o app funciona.", g: [] }; });
   idle(); draw();
 }
 
@@ -867,6 +944,7 @@ function startDemo() {
 $("tabs").onclick = e => { const v = e.target.dataset.v; if (v) { view = v; draw(); } };
 $("kinds").onclick = e => { const b = e.target.closest("button"); if (b) { kind = b.dataset.k; draw(); } };
 $("nchips").onclick = e => { const b = e.target.closest("button"); if (b) { nsvc = b.dataset.n; drawNews(); } };
+$("hq").oninput = e => { hterm = e.target.value.trim(); seekSeen(); };
 $("q").oninput = e => { term = e.target.value.trim(); found = []; lookFor(); };
 $("find").onclick = () => { $("q").value = term = ""; go({ to: "search" }); $("q").focus(); lookFor(); };
 $("mode").onclick = () => { gridOn = !gridOn; drawDeck(); };
@@ -875,6 +953,9 @@ document.addEventListener("click", e => {
   if ("login" in d) login();
   else if ("back" in d) back();
   else if (d.go) go({ to: d.go });
+  else if (d.area) setArea(d.area);
+  else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
+  else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
   else if (d.lay) { lay = d.lay; save("lay", lay); draw(); }
   else if (d.sort) { sortBy = d.sort; save("sort", sortBy); draw(); }
   else if (d.svc) { $("deck").style.setProperty("--t", Math.max(0, b.getBoundingClientRect().top) + "px"); go({ to: "deck", s: d.svc }); }
@@ -890,7 +971,7 @@ $("sync").onclick = () => sync(); $("cfg").onclick = $("go").onclick = settings;
 dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 dlg.onclose = () => { pairing++; document.body.append($("toast")); askNext(); };
 let dated = false; // uma vez por abertura, completa as datas que faltam
-const wake = () => { if (demo || document.hidden) return; const d = !dated && items.some(undated); if (d || Date.now() - lastSync > 18e5) { dated = true; sync(); } };
+const wake = () => { if (demo || document.hidden) return; const d = !snap || (!dated && items.some(undated)); if (d || Date.now() - lastSync > 18e5) { dated = true; sync(); } };
 document.addEventListener("visibilitychange", wake);
 if (history.state) history.replaceState(null, "");
 paintTheme();
