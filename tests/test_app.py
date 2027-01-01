@@ -1,6 +1,6 @@
 """Testa o app inteiro com Simkl e TMDB simulados. Telas em tests/telas/."""
 import json, re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
@@ -9,6 +9,8 @@ log=[]; st={"poll":0,"act":1,"rm":"a","rated":"a","ep":4,"last":"2026-12-01T00:0
 T=lambda n:f"2026-12-01T00:00:{n:02d}Z"
 def show():
     return {"added_to_watchlist_at":"2026-01-01T00:00:00Z","last_watched_at":st["last"],"status":"watching","user_rating":st["rate"],"next_to_watch":f"S02E0{st['ep']}","watched_episodes_count":8+st["ep"],"total_episodes_count":20,"show":{"title":"Show <b>A","year":2022,"ids":{"simkl":10,"slug":"a","tmdb":"100"}}}
+D=lambda n:(datetime.now()+timedelta(days=n)).strftime("%Y-%m-%d")
+OK=lambda i,t:{"added_to_watchlist_at":"2026-01-01T00:00:00Z","last_watched_at":"2026-11-01T00:00:00Z","status":"watching","next_to_watch":None,"watched_episodes_count":8,"total_episodes_count":8,"show":{"title":t,"year":2020,"ids":{"simkl":i,"tmdb":str(i*10)}}}
 NEW={"status":"plantowatch","added_to_watchlist_at":"2026-12-05T00:00:00Z","movie":{"title":"New","year":2026,"ids":{"simkl":40,"tmdb":"400"}}}
 docs={}  # Firestore simulado: uid -> campos
 FAKE="""let cb;const U=()=>{const u=localStorage.fakeuser;return u?{uid:u,email:u+'@exemplo.com',getIdToken:async()=>'id-'+u}:null};
@@ -43,7 +45,7 @@ def handle(route):
         if p=="/sync/activities": return j({"all":T(st["act"]),"tv_shows":{"removed_from_list":st["rm"],"rated_at":st["rated"]}})
         mv={"status":"plantowatch","added_to_watchlist_at":"2026-01-01T00:00:00Z","movie":{"title":"Film","year":2020,"ids":{"simkl":20,"imdb":"tt1"}}}
         done={"status":"completed","movie":{"title":"Done","year":2001,"ids":{"simkl":21,"tmdb":"5"}}}
-        if p=="/sync/all-items/shows": return j({"shows":[show()]})
+        if p=="/sync/all-items/shows": return j({"shows":[show(),OK(50,"Fim"),OK(51,"Volta"),OK(52,"Talvez")]})
         if p=="/sync/all-items/movies": return j({"movies":[done]+([] if st["gone"] else [mv])+([NEW] if st["added"] else [])})
         if p=="/sync/all-items/anime": return j({"anime":[{"status":"plantowatch","anime_type":"tv","next_to_watch":"E01","show":{"title":"Ani","year":1998,"ids":{"simkl":30}}}]})
         if p=="/sync/all-items": return j({"shows":[show()],"movies":[NEW] if st["added"] else []})
@@ -64,6 +66,9 @@ def handle(route):
         if p.startswith("/3/search/tv"): return j({"results":[{"id":300}]})
         if p=="/3/tv/100/season/2/watch/providers": return j({"results":{"BR":pr("HBO Max","HBO Max Amazon Channel")}})
         if p=="/3/tv/100": return j({"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
+        if p=="/3/tv/500": return j({"name":"Encerrada","status":"Ended","watch/providers":{"results":{"BR":pr("Netflix")}}})
+        if p=="/3/tv/510": return j({"name":"Com Data","status":"Returning Series","next_episode_to_air":{"air_date":D(1),"season_number":3,"episode_number":1},"watch/providers":{"results":{"BR":pr("Netflix")}}})
+        if p=="/3/tv/520": return j({"name":"Sem Data","status":"Returning Series","next_episode_to_air":None,"watch/providers":{"results":{}}})
         if p=="/3/movie/200": return j({"title":"Filme","genres":[],"watch/providers":{"results":{"BR":pr(*st["film_on"],"Netflix Standard with Ads","Telecine Amazon Channel")}}})
         if p=="/3/movie/400": return j({"title":"Novo <b>Filme","overview":"Texto","genres":[],"watch/providers":{"results":{"BR":pr("MUBI")}}})
         if p=="/3/tv/300": return j({"name":"Anime","genres":[],"watch/providers":{"results":{}}})
@@ -95,6 +100,13 @@ with sync_playwright() as pw:
     pg.click("text=Quero ver"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t and "Sem streaming" in t; shot()
     assert not pg.locator("#newsrow .nw").count(), "primeira leitura não gera novidade"
     assert pg.locator("img").count()==0, "imagem que falha não pode ficar na tela"
+    # em dia: séries sem episódio pendente, as com data primeiro
+    pg.click("text=Assistindo"); assert "Com Data" not in pg.inner_text("#list") and "1 título" in pg.inner_text("#list")
+    pg.click("text=Em dia"); shot(); g=pg.locator("#list .g").all_inner_texts(); assert [x.split("\n")[-2] for x in g]==["Com Data","Sem Data","Encerrada"], g
+    assert "T3 E1: amanhã" in g[0] and "Sem data anunciada" in g[1] and "Série encerrada" in g[2]
+    pg.click("#list .g button"); assert "Você está em dia" in pg.inner_text("#body") and not pg.locator("#body [data-mark]").count(); pg.click("#close")
+    # dados salvos pela versão anterior, sem a data: completa sozinho ao abrir
+    pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i)delete i[k].nx;localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
     # visto + nota gravados no Simkl
     pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); assert "Série <i>A" in pg.inner_text("#foot")
     pg.click("#foot [data-mark]"); assert not posts("/sync/history"); pg.click("#foot [data-mark]"); pg.wait_for_selector(".ns"); assert "T2 E4 visto" in pg.inner_text("#body"); assert pg.is_disabled("#keep")

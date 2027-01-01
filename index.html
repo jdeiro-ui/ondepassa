@@ -29,8 +29,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .hint{padding:0 20px;color:var(--soft);font-size:15px}
 .scr{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 0}.scr::-webkit-scrollbar{display:none}
 .nw{flex:none;width:104px;text-align:left}.nw .p{border-radius:12px}.nw>span:not(.p){display:block;font-size:14px;font-weight:600;line-height:1.25;margin-top:6px}
-.tabs{display:flex;gap:22px;padding:14px 20px 0;font-size:17px;font-weight:600}
-.tabs button{min-height:46px;border-bottom:3px solid transparent;color:var(--soft)}.tabs [aria-pressed=true]{border-color:currentColor;color:var(--ink)}
+.tabs{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;padding:14px 20px 0;font-size:17px;font-weight:600}
+.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;min-height:46px;border-bottom:3px solid transparent;color:var(--soft)}.tabs [aria-pressed=true]{border-color:currentColor;color:var(--ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px 20px 0}.chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);font-size:15px;font-weight:600}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #list{padding:16px 12px 0}
@@ -98,7 +98,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
     <div class="note" id="tip" hidden><p><strong>Não digite as chaves de novo.</strong> Entre com Google para guardar sua conexão e usar o app em outros aparelhos.</p><div class="acts"><button class="btn" data-login>Entrar com Google</button><button class="btn alt" id="notip">Agora não</button></div></div>
     <button class="find" id="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5"/></svg>Buscar ou adicionar títulos</button>
     <div id="newsrow"></div>
-    <div class="tabs" id="tabs"><button data-v="watching">Assistindo</button><button data-v="plantowatch">Quero ver</button><button data-v="hold">Em pausa</button></div>
+    <div class="tabs" id="tabs"><button data-v="watching">Assistindo</button><button data-v="ok">Em dia</button><button data-v="plantowatch">Quero ver</button><button data-v="hold">Em pausa</button></div>
     <div class="chips" id="kinds"></div>
     <div id="list"></div>
   </main>
@@ -125,7 +125,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 40px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "2.1";
+const DAY = 864e5, APP = "onde-passa", VER = "2.2";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -344,7 +344,9 @@ function offers(region) {
   return [...m.values()].map(o => o.via ? { ...o, n: o.n + " (canal " + o.via + ")" } : o);
 }
 const season = i => +(i.type === "shows" && i.status === "watching" && i.next?.match(/S(\d+)E\d+/i)?.[1]) || 0;
-const fresh = i => { const c = info[i.id]; return c && c.s === season(i) && Date.now() - c.at < (c.miss ? 7 : 1) * DAY; };
+const caught = i => i.status === "watching" && !i.next && !i.film; // em dia: nenhum episódio já lançado por ver
+const undated = i => caught(i) && info[i.id] && !info[i.id].miss && info[i.id].nx === undefined; // salvo antes de o app guardar a data
+const fresh = i => { const c = info[i.id]; return c && !undated(i) && c.s === season(i) && Date.now() - c.at < (c.miss ? 7 : 1) * DAY; };
 async function facts(film, id, s = 0) {
   const d = id && await tmdb((film ? "/movie/" : "/tv/") + id, { append_to_response: "watch/providers" });
   if (!d) return null;
@@ -354,7 +356,8 @@ async function facts(film, id, s = 0) {
     if (o.length) on = o; else part = true;
   }
   return { tid: id, t: d.title || d.name, y: +(d.release_date || d.first_air_date || "").slice(0, 4) || 0, img: d.poster_path, sum: (d.overview || "").slice(0, 400), min: d.runtime || d.episode_run_time?.[0] || 0,
-    g: (d.genres || []).slice(0, 3).map(x => x.name), link: br?.link || `https://www.themoviedb.org/${film ? "movie" : "tv"}/${id}/watch?locale=BR`, on, part };
+    g: (d.genres || []).slice(0, 3).map(x => x.name), link: br?.link || `https://www.themoviedb.org/${film ? "movie" : "tv"}/${id}/watch?locale=BR`, on, part,
+    nx: d.next_episode_to_air?.air_date ? { d: d.next_episode_to_air.air_date, s: d.next_episode_to_air.season_number, e: d.next_episode_to_air.episode_number } : null, end: /^(Ended|Canceled)$/.test(d.status) };
 }
 async function lookup(i) {
   const s = season(i), c = await facts(i.film, await findId(i), s), old = info[i.id], at = Date.now();
@@ -417,9 +420,13 @@ const byId = id => items.find(x => String(x.id) === String(id));
 const LISTS = { watching: "Assistindo", plantowatch: "Quero ver", hold: "Em pausa", completed: "Já visto", dropped: "Abandonado" };
 
 // "Assistindo" só mostra o que já tem episódio disponível para ver
-const inTab = () => items.filter(i => i.status === view && (view !== "watching" || i.next));
+const inTab = () => items.filter(i => view === "ok" ? caught(i) : i.status === view && (view !== "watching" || i.next));
+const soon = i => { const n = info[i.id]?.nx; return n && new Date(n.d + "T23:59:59") >= new Date() ? n : null; };
+const day = d => { const t = new Date(d + "T12:00"), n = Math.round((t - new Date().setHours(12, 0, 0, 0)) / DAY);
+  return n === 0 ? "hoje" : n === 1 ? "amanhã" : (n < 7 ? t.toLocaleDateString("pt-BR", { weekday: "long" }) + ", " : "") + t.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(t.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }); };
+const coming = i => { const n = soon(i); return !info[i.id] || undated(i) ? "Consultando a data…" : n ? `T${n.s} E${n.e}: ${day(n.d)}` : info[i.id].end ? "Série encerrada" : "Sem data anunciada"; };
 const isK = (i, k) => !k || (k === "film" ? i.type === "movies" : i.type === k);
-const shown = () => inTab().filter(i => isK(i, kind)).sort((a, b) => view === "watching" ? b.last.localeCompare(a.last) : b.added.localeCompare(a.added));
+const shown = () => inTab().filter(i => isK(i, kind)).sort((a, b) => view === "ok" ? (soon(a)?.d || (info[a.id]?.end ? "z" : "y")).localeCompare(soon(b)?.d || (info[b.id]?.end ? "z" : "y")) || b.last.localeCompare(a.last) : view === "watching" ? b.last.localeCompare(a.last) : b.added.localeCompare(a.added));
 const at = (i, s) => s === WAIT ? !info[i.id] : s === NONE ? info[i.id] && !on(i).length : on(i).some(o => o.n === s);
 const freshNews = () => { // um cartão por título, o mais recente primeiro
   const m = new Map();
@@ -448,11 +455,9 @@ function draw() {
   for (const i of base) for (const o of on(i)) { if (!by.has(o.n)) by.set(o.n, { ...o, l: [] }); by.get(o.n).l.push(i); }
   const ch = [...by.values()].sort((a, b) => b.l.length - a.l.length || a.n.localeCompare(b.n));
   for (const n of [NONE, WAIT]) { const l = base.filter(i => at(i, n)); if (l.length) ch.push({ n, l }); }
-  const late = view === "watching" ? items.filter(i => i.status === view && !i.next).length : 0;
-  $("list").innerHTML = (base.length ? ch.map(c => { const [n, via] = (LABEL[c.n] || c.n).split(" (canal ");
+  $("list").innerHTML = (base.length && view === "ok" ? `<div class="grid" style="padding:0 8px">${base.map(i => tile(i, coming(i))).join("")}</div>` : base.length ? ch.map(c => { const [n, via] = (LABEL[c.n] || c.n).split(" (canal ");
       return `<button class="w" data-svc="${esc(c.n)}" style="--c:${color(c.n)}">${logo(c.logo, "lg")}<b>${esc(n)}<small>${via ? "Canal " + esc(via.slice(0, -1)) + ", " : ""}${c.l.length} ${c.l.length > 1 ? "títulos" : "título"}</small></b><i>${c.l.slice(0, 3).map(i => poster(i, 92)).join("")}</i></button>`; }).join("")
-    : `<p class="empty">${syncing ? "Carregando sua lista…" : view === "plantowatch" ? "Nada aqui por enquanto. Use a busca para adicionar filmes e séries." : "Nada aqui por enquanto."}</p>`)
-    + (late ? `<p class="hint" style="padding-top:16px">${late} ${late > 1 ? "séries em dia, aguardando" : "série em dia, aguardando"} novos episódios.</p>` : "");
+    : `<p class="empty">${syncing ? "Carregando sua lista…" : view === "plantowatch" ? "Nada aqui por enquanto. Use a busca para adicionar filmes e séries." : view === "watching" && items.some(caught) ? "Nenhum episódio pendente. Suas séries estão na aba Em dia." : "Nada aqui por enquanto."}</p>`);
   if (scr.to === "deck") drawDeck(); if (scr.to === "news") drawNews(); if (scr.to === "search") drawSearch();
 }
 
@@ -586,6 +591,7 @@ function detail(i) {
   const c = info[i.id] || {}, path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
   open(`${hero(art(i, 780), name(i), facts2(i.year, i.film, c))}
   ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>${i.total ? `<div class="pg"><i style="width:${Math.min(100, i.seen / i.total * 100)}%"></i></div>` : ""}` : ""}
+  ${caught(i) ? `<p><strong>Você está em dia.</strong> ${soon(i) ? `Próximo episódio, T${soon(i).s} E${soon(i).e}: ${esc(day(soon(i).d))}.` : esc(coming(i)) + "."}</p>` : ""}
   ${where(c, on(i), season(i))}
   <div class="acts">${canMark(i) ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}</div>`);
@@ -695,9 +701,10 @@ function startDemo() {
   demo = true; snap = null; lastSync = 0; items = []; info = {}; past = {}; toRate = [];
   [["A Última Maré", "shows", "watching", "S02E04", ["Netflix"]], ["Estação Polar", "shows", "watching", "S01E07", ["Apple TV+"]], ["Delegacia 19", "shows", "watching", "S03E01", ["Globoplay", "Prime Video"]], ["Casa de Vidro", "shows", "watching", "S01E03", ["HBO Max"]], ["Os Herdeiros do Sal", "shows", "watching", "S02E09", ["Netflix"]],
    ["Órbita Zero", "movies", "plantowatch", "", ["Prime Video"]], ["O Vizinho do 302", "movies", "plantowatch", "", ["MUBI"]], ["Noite sem Lua", "movies", "plantowatch", "", ["Netflix"]], ["Ferrugem", "movies", "plantowatch", "", []], ["Protocolo Íris", "shows", "plantowatch", "S01E01", ["Disney+"]], ["Trem das Onze e Dez", "movies", "plantowatch", "", ["Prime Video", "Globoplay"]], ["Lâmina de Jade", "anime", "plantowatch", "E01", ["Crunchyroll"]],
-   ["Terra Batida", "shows", "hold", "S04E02", ["Paramount+"]]]
+   ["Terra Batida", "shows", "hold", "S04E02", ["Paramount+"]], ["Farol do Norte", "shows", "watching", "", ["HBO Max"]], ["Rua Sem Nome", "shows", "watching", "", ["Globoplay"]]]
   .forEach(([title, type, status, next, o], n) => { items.push({ id: n + 1, title, type, film: type === "movies", status, next: next || null, seen: 3, total: next ? 20 : 0, added: "", last: "" });
     info[n + 1] = { t: title, on: o.map(x => ({ n: x })), sum: "Título fictício, só para mostrar como o app funciona.", g: [] }; });
+  info[14].nx = { d: new Date(Date.now() + 5 * DAY).toLocaleDateString("sv"), s: 2, e: 1 }; info[15].nx = null;
   news = [[6, 0], [10, 1], [8, 3]].map(([id, d]) => ({ id, s: info[id].on[0].n, at: Date.now() - d * DAY }));
   idle(); draw();
 }
@@ -725,7 +732,8 @@ $("notip").onclick = () => { save("notip", true); draw(); };
 $("sync").onclick = () => sync(); $("cfg").onclick = $("go").onclick = settings; $("close").onclick = () => dlg.close();
 dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 dlg.onclose = () => { pairing++; document.body.append($("toast")); askNext(); };
-const wake = () => { if (!demo && !document.hidden && Date.now() - lastSync > 18e5) sync(); };
+let dated = false; // uma vez por abertura, completa as datas que faltam
+const wake = () => { if (demo || document.hidden) return; const d = !dated && items.some(undated); if (d || Date.now() - lastSync > 18e5) { dated = true; sync(); } };
 document.addEventListener("visibilitychange", wake);
 if (history.state) history.replaceState(null, "");
 if (demo) startDemo(); else { idle(); draw(); wake(); navigator.storage?.persist?.().catch(() => {}); } // pede ao navegador para não apagar os dados
