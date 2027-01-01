@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onde Passa</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f3a34">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f3a34'/%3E%3Crect x='10' y='16' width='44' height='30' rx='4' fill='%23f4efe2'/%3E%3Cpath d='M27 24v14l12-7z' fill='%23d9482b'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf6,#111715);--card:light-dark(#fff,#1b2421);--ink:light-dark(#18211f,#eef1ec);--soft:light-dark(#56625e,#a3afaa);
+--line:light-dark(#dcdfd8,#2e3a36);--head:#1f3a34;--headink:#f6f3ea;--hot:light-dark(#c23c20,#ff8467);--hotink:light-dark(#fff,#24100a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Roboto Condensed","sans-serif-condensed","Arial Narrow",system-ui,sans-serif;line-height:1.1;margin:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+a{color:inherit}
+header{background:var(--head);color:var(--headink);padding:14px 16px 0}
+.in{max-width:1100px;margin:auto}
+.top{display:flex;align-items:center;gap:4px}.top h1{font-size:28px;flex:1}
+.ico{width:44px;height:44px;border:0;background:none;border-radius:50%;display:grid;place-items:center}
+.ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.busy svg{animation:r 1s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+#q{margin-bottom:10px}#kinds{padding-top:0}
+#stat{font-size:13px;opacity:.85;margin:0;min-height:20px}
+.tabs{display:flex;gap:22px;margin-top:8px}
+.tabs button{border:0;background:none;min-height:46px;padding:0;border-bottom:4px solid transparent;opacity:.75;font-weight:600}
+.tabs [aria-pressed=true]{border-color:#ff8467;opacity:1}
+main{max-width:1100px;margin:auto;padding:14px 16px 60px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}.note p{margin:0 0 10px}
+.btn{min-height:44px;padding:8px 18px;border-radius:8px;border:0;background:var(--hot);color:var(--hotink);font-weight:650;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}.btn:disabled{opacity:.5}
+.tools{display:flex;gap:10px}
+input[type=search],input[type=text],input[type=password]{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;margin:0 -16px;scrollbar-width:none}
+.chips button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);white-space:nowrap}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section.ch{border-top:1px solid var(--line);padding:16px 0 18px}section.ch:first-child{border-top:0;padding-top:6px}
+.ch h2{font-size:23px;display:flex;align-items:center;gap:10px;margin-bottom:10px}.ch h2 small{font:14px system-ui;color:var(--soft)}
+.ch h2 img{width:30px;height:30px;border-radius:7px}
+.row{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px;padding:2px 16px 6px;scroll-padding:16px}
+.row .t{width:128px;flex:none;scroll-snap-align:start}
+.grid{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 12px}
+.t{border:0;background:none;padding:0;text-align:left;display:block}
+.p{display:flex;align-items:flex-end;aspect-ratio:2/3;border-radius:8px;overflow:hidden;position:relative;background:var(--c,#40645b);color:#fff}
+.p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.p b{padding:10px;font:700 18px/1.1 "Roboto Condensed","sans-serif-condensed",system-ui;overflow-wrap:anywhere}
+.ep{position:absolute;left:6px;top:6px;background:#fff;color:#18211f;font-size:13px;font-weight:700;padding:1px 7px;border-radius:5px}
+.t strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.25;margin-top:7px;font-weight:600}
+.t em{display:block;font-style:normal;font-size:13px;color:var(--soft);line-height:1.3;margin-top:2px}
+.empty{text-align:center;padding:40px 10px;color:var(--soft)}
+dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:90dvh;border-radius:16px;overflow:auto}
+dialog::backdrop{background:#0009}
+@media(max-width:600px){dialog{margin:auto 0 0;border-radius:16px 16px 0 0}}
+.d{padding:18px}.d h2{font-size:26px;padding-right:44px}.d h3{font-size:19px;margin:20px 0 8px}.d p{margin:8px 0}
+.x{position:sticky;top:0;float:right;margin:8px 8px 0 0;z-index:1;background:var(--card)}
+.soft{color:var(--soft);font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.sv{display:flex;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid var(--line)}
+.sv img{width:32px;height:32px;border-radius:7px}.sv span{flex:1}.sv input{width:22px;height:22px;accent-color:var(--hot)}
+label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
+.code{font:700 32px/1.2 ui-monospace,monospace;text-align:center;padding:14px;letter-spacing:2px}
+.err{color:var(--hot);font-weight:600}
+footer{font-size:13px;color:var(--soft);border-top:1px solid var(--line);padding-top:14px;margin-top:20px}
+#toast{position:fixed;bottom:20px;left:16px;right:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:9}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="top"><h1>Onde Passa</h1>
+    <button class="ico" id="sync" aria-label="Sincronizar agora"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L3 10M3 4v6h6M4 13a8 8 0 0 0 14 4l3-3M21 20v-6h-6"/></svg></button>
+    <button class="ico" id="cfg" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
+  <p id="stat" role="status"></p>
+  <div class="tabs" id="tabs"><button data-v="watching">Assistindo</button><button data-v="plantowatch">Quero ver</button><button data-v="hold">Em pausa</button></div>
+</div></header>
+<main>
+  <div class="note" id="demo" hidden><p><strong>Demonstração com títulos fictícios.</strong> Conecte sua conta para ver a sua lista do Simkl.</p><button class="btn" id="go">Conectar minha conta</button></div>
+  <input type="search" id="q" placeholder="Buscar na minha lista" aria-label="Buscar na minha lista">
+  <div class="chips" id="kinds"></div>
+  <div class="chips" id="chips" style="padding-top:0"></div>
+  <div id="list"></div>
+  <footer>Listas: <a href="https://simkl.com" target="_blank" rel="noopener">Simkl</a>. Disponibilidade no Brasil: <a href="https://www.justwatch.com/br" target="_blank" rel="noopener">JustWatch</a>, via TMDB. This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</footer>
+</main>
+<dialog id="dlg"><button class="ico x" id="close" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button><div class="d" id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DAY = 864e5, APP = "onde-passa", VER = "1.0";
+
+/* ---------- armazenamento (só neste navegador) ---------- */
+const mem = {};
+const load = (k, d) => { try { const v = localStorage.getItem("op." + k); return v ? JSON.parse(v) : mem[k] ?? d; } catch { return mem[k] ?? d; } };
+const save = (k, v) => { mem[k] = v; try { localStorage.setItem("op." + k, JSON.stringify(v)); } catch {} };
+
+let keys = load("keys", {});          // {simkl, tmdb}
+let token = load("token", null);      // {access, refresh, exp, scope}
+let items = load("items", []);        // só títulos ativos
+let snap = load("snap", null);        // último /sync/activities
+let info = load("info", {});          // cache TMDB
+let off = load("off", []);            // serviços desligados
+let lastSync = load("last", 0);
+let view = load("view", "watching"), kind = "", svc = "", term = "";
+let demo = !token, syncing = false, pairing = 0;
+
+/* ---------- Simkl ---------- */
+const form = o => new URLSearchParams(o);
+async function oauth(path, data) {
+  const r = await fetch("https://api.simkl.com/oauth2/" + path, { method: "POST", body: form(data) });
+  return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) };
+}
+function keepToken(j) {
+  token = { access: j.access_token, refresh: j.refresh_token || token?.refresh, scope: j.scope || token?.scope || "", exp: Date.now() + (j.expires_in || 7 * 86400) * 1000 };
+  save("token", token);
+}
+let refreshing = null;
+function refresh() {
+  return refreshing ??= (async () => {
+    const { ok, status, j } = await oauth("token", { grant_type: "refresh_token", client_id: keys.simkl, refresh_token: token.refresh });
+    if (ok && j.access_token) return keepToken(j);
+    if (status === 400 || status === 401) { token = null; save("token", null); throw Error("Sua conexão com o Simkl expirou. Conecte de novo em Ajustes."); }
+    throw Error("O Simkl não respondeu. Tente de novo em instantes.");
+  })().finally(() => refreshing = null);
+}
+async function simkl(path, params = {}, body, retry = true) {
+  if (!token) throw Error("Conecte o Simkl em Ajustes.");
+  if (Date.now() > token.exp - 36e5) await refresh();
+  const url = "https://api.simkl.com" + path + "?" + form({ ...params, client_id: keys.simkl, "app-name": APP, "app-version": VER });
+  const headers = { Authorization: "Bearer " + token.access };
+  if (body) headers["Content-Type"] = "application/json";
+  const r = await fetch(url, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+  if (r.status === 401 && retry) { await refresh(); return simkl(path, params, body, false); }
+  if (r.status === 429) throw Error("O Simkl pediu uma pausa. Tente de novo mais tarde.");
+  if (!r.ok) throw Error("Erro do Simkl (" + r.status + ").");
+  return r.json();
+}
+const ACTIVE = ["watching", "plantowatch", "hold"];
+function rows(res) {
+  const out = [];
+  for (const type of ["shows", "movies", "anime"]) for (const r of res?.[type] || []) {
+    const m = r.show || r.movie; if (!m?.ids) continue;
+    out.push({ id: m.ids.simkl ?? m.ids.simkl_id, type, film: type === "movies" || r.anime_type === "movie", status: r.status, title: m.title, year: m.year,
+      poster: m.poster, slug: m.ids.slug, tmdb: m.ids.tmdb, imdb: m.ids.imdb, tvdb: m.ids.tvdb, next: r.next_to_watch || null,
+      seen: r.watched_episodes_count || 0, total: r.total_episodes_count || 0, added: r.added_to_watchlist_at || "", last: r.last_watched_at || "" });
+  }
+  return out;
+}
+function merge(list) {
+  const map = new Map(items.map(i => [i.id, i]));
+  for (const i of list) ACTIVE.includes(i.status) ? map.set(i.id, i) : map.delete(i.id);
+  items = [...map.values()];
+}
+const removals = a => ["tv_shows", "anime", "movies"].map(k => a?.[k]?.removed_from_list || "").join("|");
+async function pull() {
+  const act = await simkl("/sync/activities");          // sempre antes da leitura
+  if (!snap?.all || removals(act) !== removals(snap)) { // primeira vez, ou algo foi removido da lista
+    const all = [];
+    for (const t of ["shows", "movies", "anime"]) all.push(...rows(await simkl("/sync/all-items/" + t)));
+    items = []; merge(all);
+  } else if (act.all !== snap.all) merge(rows(await simkl("/sync/all-items", { date_from: snap.all })));
+  snap = act; save("items", items); save("snap", snap);
+}
+
+/* ---------- TMDB ---------- */
+async function tmdb(path, params = {}) {
+  const bearer = keys.tmdb.length > 60;
+  const q = form({ language: "pt-BR", ...params, ...(bearer ? {} : { api_key: keys.tmdb }) });
+  for (let n = 0; n < 4; n++) {
+    const r = await fetch("https://api.themoviedb.org/3" + path + "?" + q, bearer ? { headers: { Authorization: "Bearer " + keys.tmdb } } : {});
+    if (r.status === 429) { await sleep(1500 * (n + 1)); continue; }
+    if (r.status === 401) throw Object.assign(Error("A chave do TMDB não foi aceita. Confira em Ajustes."), { fatal: 1 });
+    if (r.status === 404) return null;
+    if (!r.ok) throw Error("Erro do TMDB (" + r.status + ").");
+    return r.json();
+  }
+  throw Error("O TMDB está limitando as consultas.");
+}
+async function findId(i) {
+  const k = i.film ? "movie" : "tv", res = k + "_results";
+  if (i.tmdb) return i.tmdb;
+  if (i.imdb) { const r = await tmdb("/find/" + encodeURIComponent(i.imdb), { external_source: "imdb_id" }); if (r?.[res]?.[0]) return r[res][0].id; }
+  if (i.tvdb && !i.film) { const r = await tmdb("/find/" + encodeURIComponent(i.tvdb), { external_source: "tvdb_id" }); if (r?.[res]?.[0]) return r[res][0].id; }
+  const s = await tmdb("/search/" + k, { query: i.title, ...(i.year ? { [i.film ? "year" : "first_air_date_year"]: i.year } : {}) });
+  return s?.results?.[0]?.id;
+}
+/* Junta planos com anúncios ao serviço principal e separa canais vendidos dentro do Prime Video / Apple TV */
+function normal(name) {
+  let n = name.trim(), via = "";
+  const c = n.match(/^(.*?)\s+(Amazon|Apple TV) Channel\s*$/i);
+  if (c) { n = c[1]; via = /amazon/i.test(c[2]) ? "Prime Video" : "Apple TV"; }
+  n = n.replace(/\s+(Standard |Basic )?with Ads$/i, "").replace(/ Plus$/i, "+").replace(/^Amazon Prime Video$/i, "Prime Video").replace(/^(HBO )?Max$/i, "HBO Max").trim();
+  return { n, via };
+}
+function offers(region) {
+  const m = new Map();
+  for (const g of ["flatrate", "free", "ads"]) for (const p of region?.[g] || []) {
+    const { n, via } = normal(p.provider_name), old = m.get(n);
+    if (!old || (old.via && !via)) m.set(n, { n, via, logo: p.logo_path, free: g !== "flatrate" });
+  }
+  // canal só conta como canal se o serviço próprio não tiver o título
+  return [...m.values()].map(o => o.via ? { ...o, n: o.n + " (canal " + o.via + ")" } : o);
+}
+const season = i => +(i.type === "shows" && i.status === "watching" && i.next?.match(/S(\d+)E\d+/i)?.[1]) || 0;
+const fresh = i => { const c = info[i.id]; return c && c.s === season(i) && Date.now() - c.at < (c.miss ? 7 : 1) * DAY; };
+async function lookup(i) {
+  const s = season(i), id = await findId(i), base = { at: Date.now(), s };
+  const d = id && await tmdb((i.film ? "/movie/" : "/tv/") + id, { append_to_response: "watch/providers" });
+  if (!d) { info[i.id] = { ...base, miss: 1, on: [] }; return; }
+  let br = d["watch/providers"]?.results?.BR, on = offers(br), part = false;
+  if (s && on.length) { // a temporada do próximo episódio pode estar em outro serviço
+    const r = await tmdb(`/tv/${id}/season/${s}/watch/providers`).catch(() => null), o = offers(r?.results?.BR);
+    if (o.length) on = o; else part = true;
+  }
+  info[i.id] = { ...base, t: d.title || d.name, img: d.poster_path, sum: (d.overview || "").slice(0, 400), min: d.runtime || d.episode_run_time?.[0] || 0,
+    g: (d.genres || []).slice(0, 3).map(x => x.name), link: br?.link || `https://www.themoviedb.org/${i.film ? "movie" : "tv"}/${id}/watch?locale=BR`, on, part };
+}
+async function enrich(force) {
+  const rank = i => ACTIVE.indexOf(i.status);
+  const todo = items.filter(i => force || !fresh(i)).sort((a, b) => rank(a) - rank(b));
+  let done = 0, fails = 0, fatal = null, t = 0;
+  const work = async () => { while (todo.length && !fatal) {
+    const i = todo.shift();
+    try { await lookup(i); } catch (e) { fails++; if (e.fatal) fatal = e; }
+    done++; stat(`Buscando onde assistir: ${done} de ${done + todo.length}`);
+    if (Date.now() - t > 1200) { t = Date.now(); save("info", info); draw(); }
+  } };
+  await Promise.all(Array.from({ length: 6 }, work));
+  const ids = new Set(items.map(i => String(i.id)));
+  for (const k in info) if (!ids.has(k)) delete info[k];
+  save("info", info);
+  if (fatal) throw fatal;
+  if (fails) throw Error(`Não consegui consultar ${fails} ${fails > 1 ? "títulos" : "título"}. Sincronize de novo.`);
+}
+
+/* ---------- sincronização ---------- */
+const stat = s => $("stat").textContent = s;
+function idle() {
+  if (demo) return stat("Demonstração");
+  stat(lastSync ? "Sincronizado " + new Date(lastSync).toLocaleString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+}
+async function sync(force) {
+  if (demo) return settings();
+  if (syncing) return;
+  syncing = true; $("sync").classList.add("busy"); stat("Lendo sua lista no Simkl…");
+  try { await pull(); draw(); await enrich(force); lastSync = Date.now(); save("last", lastSync); idle(); }
+  catch (e) { stat(e instanceof TypeError ? "Sem conexão. Mostrando a última lista salva." : e.message); }
+  syncing = false; $("sync").classList.remove("busy"); draw();
+}
+
+/* ---------- tela ---------- */
+const KINDS = [["", "Tudo"], ["film", "Filmes"], ["shows", "Séries"], ["anime", "Animes"]];
+const COL = ["#40645b", "#8b3f2e", "#33507a", "#7a5a1f", "#5a3f6b", "#2f6470"];
+const num = s => { const m = s?.match(/(?:S(\d+))?E(\d+)/i); return m ? { s: +(m[1] || 1), e: +m[2] } : null; };
+const ep = s => { const n = num(s); return n ? `T${n.s} E${n.e}` : s || ""; };
+const name = i => info[i.id]?.t || i.title;
+const on = i => (info[i.id]?.on || []).filter(o => !off.includes(o.n));
+const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const logo = p => p ? `<img alt="" loading="lazy" src="https://image.tmdb.org/t/p/w92${esc(p)}">` : "";
+
+function tile(i) {
+  const c = info[i.id], o = on(i), nm = name(i);
+  const src = c?.img ? "https://image.tmdb.org/t/p/w342" + c.img : i.poster ? `https://wsrv.nl/?url=https://simkl.in/posters/${i.poster}_m.webp&q=90` : "";
+  const sub = !c ? "Consultando…" : o.length ? o.slice(0, 2).map(x => x.n).join(", ") + (o.length > 2 ? ` +${o.length - 2}` : "") : "Sem streaming";
+  return `<button class="t" data-id="${esc(i.id)}"><span class="p" style="--c:${COL[Number(i.id) % 6 || 0]}"><b>${esc(nm)}</b>${src ? `<img alt="" loading="lazy" src="${esc(src)}">` : ""}${i.next && view === "watching" ? `<span class="ep">${esc(ep(i.next))}</span>` : ""}</span><strong>${esc(nm)}</strong><em>${esc(sub)}</em></button>`;
+}
+function draw() {
+  $("demo").hidden = !demo;
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === view);
+  // "Assistindo" só mostra o que já tem episódio disponível para ver
+  const tab = items.filter(i => i.status === view && (view !== "watching" || i.next));
+  const late = view === "watching" ? items.filter(i => i.status === view && !i.next).length : 0;
+  const isK = (i, k) => !k || (k === "film" ? i.type === "movies" : i.type === k);
+  const ks = KINDS.filter(([k]) => !k || tab.some(i => isK(i, k)));
+  if (!ks.some(([k]) => k === kind)) kind = "";
+  $("kinds").innerHTML = ks.length > 2 ? ks.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === kind}">${l}</button>`).join("") : "";
+  $("kinds").hidden = ks.length <= 2;
+  const t = plain(term);
+  const base = tab.filter(i => isK(i, kind) && (!t || plain(name(i) + " " + i.title).includes(t)))
+    .sort((a, b) => view === "watching" ? b.last.localeCompare(a.last) : b.added.localeCompare(a.added));
+  const by = new Map();
+  for (const i of base) for (const o of on(i)) { if (!by.has(o.n)) by.set(o.n, { ...o, l: [] }); by.get(o.n).l.push(i); }
+  const chans = [...by.values()].sort((a, b) => b.l.length - a.l.length || a.n.localeCompare(b.n));
+  const none = base.filter(i => info[i.id] && !on(i).length), wait = base.filter(i => !info[i.id]);
+  if (svc && svc !== "-" && !by.has(svc)) svc = "";
+  if (svc === "-" && !none.length) svc = "";
+  $("chips").innerHTML = base.length ? [["", "Por serviço", 0], ...chans.map(c => [c.n, c.n, c.l.length]), ...(none.length ? [["-", "Sem streaming", none.length]] : [])]
+    .map(([v, l, n]) => `<button data-s="${esc(v)}" aria-pressed="${v === svc}">${esc(l)}${n ? " · " + n : ""}</button>`).join("") : "";
+  const grid = l => `<div class="grid">${l.map(tile).join("")}</div>`;
+  const ch = (h, l) => `<section class="ch"><h2>${h} <small>${l.length}</small></h2><div class="row">${l.slice(0, 60).map(tile).join("")}</div></section>`;
+  let h;
+  if (!base.length) h = `<p class="empty">${term ? "Nada encontrado com essa busca." : syncing ? "Carregando sua lista…" : "Nada aqui por enquanto. O que você adicionar no Simkl aparece na próxima sincronização."}</p>`;
+  else if (svc) h = grid(svc === "-" ? none : by.get(svc).l);
+  else if (t) h = grid(base);
+  else h = chans.map(c => ch(logo(c.logo) + esc(c.n), c.l)).join("") + (none.length ? ch("Sem streaming no Brasil", none) : "") + (wait.length ? ch("Ainda consultando", wait) : "");
+  if (late && !term) h += `<p class="soft">${late} ${late > 1 ? "séries em dia, aguardando" : "série em dia, aguardando"} novos episódios.</p>`;
+  const keep = [...document.querySelectorAll("#list .row")].map(r => r.scrollLeft);
+  $("list").innerHTML = h;
+  document.querySelectorAll("#list .row").forEach((r, n) => r.scrollLeft = keep[n] || 0);
+}
+document.addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.remove(); }, true);
+
+/* ---------- detalhes ---------- */
+const dlg = $("dlg");
+function open(html) { $("body").innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+const canMark = i => demo || (/media:write/.test(token?.scope || "") && (i.type === "movies" || (!i.film && num(i.next))));
+function detail(i) {
+  const c = info[i.id] || {}, o = on(i), s = season(i);
+  const facts = [i.year, i.film && c.min ? c.min + " min" : "", ...(c.g || [])].filter(Boolean).join(" · ");
+  const path = { shows: "tv", movies: "movies", anime: "anime" }[i.type];
+  open(`<h2>${esc(name(i))}</h2><p class="soft">${esc(facts)}</p>
+  ${i.next ? `<p><strong>Próximo: ${esc(ep(i.next))}</strong>${i.total ? ` <span class="soft">(${i.seen} de ${i.total} vistos)</span>` : ""}</p>` : ""}
+  <h3>${s && !c.part ? `Onde ver a temporada ${s}` : "Onde assistir"}</h3>
+  ${o.length ? o.map(x => `<div class="sv">${logo(x.logo)}<span>${esc(x.n)}</span>${x.free ? '<small class="soft">grátis</small>' : ""}</div>`).join("") : `<p>${info[i.id] ? "Não está em nenhum dos seus serviços no Brasil agora." : "Ainda não consultado."}</p>`}
+  ${c.part ? `<p class="soft">Sem dado específico da temporada ${s}; estes serviços têm a série.</p>` : ""}
+  ${c.sum ? `<h3>Sinopse</h3><p>${esc(c.sum)}${c.sum.length >= 400 ? "…" : ""}</p>` : ""}
+  <div class="acts">${canMark(i) ? `<button class="btn" id="mark">${i.film ? "Já vi este filme" : "Já vi " + esc(ep(i.next) || "")}</button>` : ""}
+  ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}</div>`);
+  const m = $("mark"); if (!m) return;
+  let sure = false;
+  m.onclick = async () => {
+    if (!sure) { sure = true; m.textContent = "Confirmar: marcar como visto"; return; }
+    m.disabled = true; m.textContent = "Salvando…";
+    try { await mark(i); dlg.close(); toast(demo ? "Marcado (só na demonstração)" : "Marcado como visto no Simkl"); draw(); }
+    catch (e) { m.disabled = false; sure = false; m.textContent = "Tentar de novo"; toast(e instanceof TypeError ? "Sem conexão. Nada foi salvo." : e.message); }
+  };
+}
+async function mark(i) {
+  const n = num(i.next);
+  if (demo) { if (i.film) items = items.filter(x => x !== i); else { i.next = `S${n.s}E${n.e + 1}`; i.seen++; } return; }
+  const ids = { simkl: i.id };
+  const r = await simkl("/sync/history", {}, i.film ? { movies: [{ ids }] } : { shows: [{ ids, seasons: [{ number: n.s, episodes: [{ number: n.e }] }] }] });
+  if (!(i.film ? r.added?.movies : r.added?.episodes)) throw Error("O Simkl não reconheceu este título. Marque por lá.");
+  // a gravação já valeu; se a releitura falhar, a próxima sincronização corrige a tela
+  await pull().then(() => enrich()).catch(() => {});
+}
+let tt; function toast(s) { $("toast").textContent = s; $("toast").hidden = false; clearTimeout(tt); tt = setTimeout(() => $("toast").hidden = true, 3500); }
+
+/* ---------- ajustes e conexão ---------- */
+function settings() {
+  const all = new Map(); for (const k in info) for (const o of info[k].on || []) all.set(o.n, o);
+  const list = [...all.values()].sort((a, b) => a.n.localeCompare(b.n));
+  const conn = `<label class="f" for="k1">Client ID do Simkl</label><input type="text" id="k1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(keys.simkl)}">
+    <label class="f" for="k2">Chave da API do TMDB</label><input type="password" id="k2" autocomplete="off" value="${esc(keys.tmdb)}">
+    <p class="soft">Ficam guardadas só neste navegador.</p><p class="err" id="err" role="alert"></p><button class="btn" id="conn">${token ? "Salvar chaves" : "Conectar ao Simkl"}</button>`;
+  open(token ? `<h2>Ajustes</h2><h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
+    ${list.map(o => `<label class="sv">${logo(o.logo)}<span>${esc(o.n)}</span><input type="checkbox" data-o="${esc(o.n)}" ${off.includes(o.n) ? "" : "checked"}></label>`).join("") || "<p>Aparecem aqui depois da primeira sincronização.</p>"}
+    <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar</button></div><h3>Chaves</h3>${conn}`
+  : `<h2>Conectar minha conta</h2><p>Você precisa de duas chaves gratuitas, uma única vez.</p>
+    <ol><li><a href="https://simkl.com/settings/developer/" target="_blank" rel="noopener">No Simkl</a>, crie um app <strong>AUTH V2</strong> do tipo “TV, devices &amp; command line” e copie o Client ID.</li>
+    <li><a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">No TMDB</a>, crie a conta, peça uma chave de uso pessoal e copie a API Key.</li></ol>${conn}`);
+  $("conn").onclick = connect;
+  if ($("again")) $("again").onclick = () => { dlg.close(); sync(true); };
+  if ($("out")) $("out").onclick = async () => {
+    const t = token.refresh; for (const k of ["token", "items", "snap", "info", "last"]) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} }
+    token = null; oauth("revoke", { client_id: keys.simkl, token: t }).catch(() => {}); startDemo(); dlg.close();
+  };
+  $("body").querySelectorAll("[data-o]").forEach(b => b.onchange = () => { off = b.checked ? off.filter(n => n !== b.dataset.o) : [...off, b.dataset.o]; save("off", off); draw(); });
+}
+async function connect() {
+  const err = s => { if ($("err")) $("err").textContent = s; }, k = { simkl: $("k1").value.trim(), tmdb: $("k2").value.trim() };
+  if (!k.simkl || !k.tmdb) return err("Preencha as duas chaves.");
+  const old = keys; keys = k; $("conn").disabled = true; err("");
+  try {
+    await tmdb("/configuration");
+    if (token && old.simkl === k.simkl) { save("keys", keys); dlg.close(); return sync(); }
+    const { ok, j } = await oauth("device", { client_id: k.simkl, scope: "media:read media:write" });
+    if (!ok || !j.device_code) throw Error("O Simkl não aceitou o Client ID. Confira se o app é AUTH V2.");
+    save("keys", keys); await pair(j);
+  } catch (e) { if (!token) keys = k; else keys = old; err(e instanceof TypeError ? "Sem conexão, ou esta tela bloqueia acesso à internet. Abra o app pelo endereço publicado." : e.message); if ($("conn")) $("conn").disabled = false; }
+}
+async function pair(j) {
+  const me = ++pairing, end = Date.now() + (j.expires_in || 900) * 1000; let gap = (j.interval || 5) * 1000;
+  const url = /^https:\/\/([\w-]+\.)?simkl\.com\//.test(j.verification_uri_complete) ? j.verification_uri_complete : "https://simkl.com/pin";
+  open(`<h2>Autorize no Simkl</h2><p>Abra o Simkl, confira o código e toque em Allow. Depois volte para cá.</p><div class="code">${esc(j.user_code)}</div><a class="btn" style="width:100%" target="_blank" rel="noopener" href="${esc(url)}">Abrir o Simkl</a><p class="soft">Aguardando sua autorização…</p><p class="err" id="err" role="alert"></p>`);
+  while (Date.now() < end && me === pairing) {
+    await sleep(gap); if (me !== pairing) return;
+    let r; try { r = await oauth("token", { grant_type: "urn:ietf:params:oauth:grant-type:device_code", client_id: keys.simkl, device_code: j.device_code }); } catch { continue; }
+    if (me !== pairing) return;
+    if (r.ok && r.j.access_token) { keepToken(r.j); pairing++; demo = false; items = []; info = {}; snap = null; lastSync = 0; dlg.close(); return sync(); }
+    if (r.j.error === "slow_down") gap += 5000;
+    else if (r.status < 500 && r.j.error !== "authorization_pending") break;
+  }
+  if (me === pairing && $("err")) $("err").textContent = "O código expirou ou foi recusado. Feche e conecte de novo.";
+}
+
+/* ---------- demonstração ---------- */
+function startDemo() {
+  demo = true; snap = null; lastSync = 0; items = []; info = {};
+  [["A Última Maré", "shows", "watching", "S02E04", ["Netflix"]], ["Estação Polar", "shows", "watching", "S01E07", ["Apple TV+"]], ["Delegacia 19", "shows", "watching", "S03E01", ["Globoplay", "Prime Video"]], ["Casa de Vidro", "shows", "watching", "S01E03", ["HBO Max"]], ["Os Herdeiros do Sal", "shows", "watching", "S02E09", ["Netflix"]],
+   ["Órbita Zero", "movies", "plantowatch", "", ["Prime Video"]], ["O Vizinho do 302", "movies", "plantowatch", "", ["MUBI"]], ["Noite sem Lua", "movies", "plantowatch", "", ["Netflix"]], ["Ferrugem", "movies", "plantowatch", "", []], ["Protocolo Íris", "shows", "plantowatch", "S01E01", ["Disney+"]], ["Trem das Onze e Dez", "movies", "plantowatch", "", ["Prime Video", "Globoplay"]], ["Lâmina de Jade", "anime", "plantowatch", "E01", ["Crunchyroll"]],
+   ["Terra Batida", "shows", "hold", "S04E02", ["Paramount+"]]]
+  .forEach(([title, type, status, next, o], n) => { items.push({ id: n + 1, title, type, film: type === "movies", status, next: next || null, seen: 3, total: next ? 20 : 0, added: "", last: "" });
+    info[n + 1] = { t: title, on: o.map(x => ({ n: x })), sum: "Título fictício, só para mostrar como o app funciona.", g: [] }; });
+  idle(); draw();
+}
+
+/* ---------- eventos ---------- */
+$("tabs").onclick = e => { const v = e.target.dataset.v; if (v) { view = v; svc = ""; save("view", v); draw(); } };
+$("kinds").onclick = e => { const b = e.target.closest("button"); if (b) { kind = b.dataset.k; draw(); } };
+$("chips").onclick = e => { const b = e.target.closest("button"); if (b) { svc = b.dataset.s; draw(); } };
+$("q").oninput = e => { term = e.target.value.trim(); draw(); };
+$("list").onclick = e => { const b = e.target.closest("[data-id]"), i = b && items.find(x => String(x.id) === b.dataset.id); if (i) detail(i); };
+$("sync").onclick = () => sync(); $("cfg").onclick = $("go").onclick = settings; $("close").onclick = () => dlg.close();
+dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+dlg.onclose = () => { pairing++; };
+const wake = () => { if (!demo && !document.hidden && Date.now() - lastSync > 18e5) sync(); };
+document.addEventListener("visibilitychange", wake);
+if (demo) startDemo(); else { idle(); draw(); wake(); }
+}
+</script>
+</body>
+</html>
