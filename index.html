@@ -114,6 +114,7 @@ dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid 
 label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
 .code{font:700 32px/1.2 ui-monospace,monospace;text-align:center;padding:14px;letter-spacing:2px}.err{color:var(--hot);font-weight:600}
 footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
+#toast button{margin-left:10px;min-height:44px;padding:0 8px;color:#ff9da3;font-weight:800}.two{display:grid;gap:8px}.ck.no{color:var(--soft);background:none}
 #toast{position:fixed;bottom:88px;left:16px;right:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#15151a;color:#fff;border:1px solid #fff3;padding:12px 18px;border-radius:16px;z-index:9;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -159,7 +160,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.6";
+const DAY = 864e5, APP = "onde-passa", VER = "3.7";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -177,6 +178,7 @@ let info = load("info", {});          // cache TMDB
 const noEps = () => ({ at: "", b: {}, m: {} });
 let eps = load("eps", noEps());       // episódios vistos: m = id -> [[temporada, episódio, momento]]; b = listas já baixadas; at = até quando
 let news = load("news", []);          // {id, s, at}: título da lista que entrou em um serviço
+let nope = load("nope", {});          // "não tenho interesse": { "movie:1": { t, y, at, on } }; on 0 = desfeito
 let off = load("off", []);            // serviços desligados
 let lastSync = load("last", 0);
 let area = history.state?.area || "tv", view = area === "film" ? "can" : "watching", kind = "", term = "";
@@ -188,7 +190,8 @@ let toRate = []; const own = new Set(); // vistos à espera de nota; marcados pe
 const FB = { apiKey: "AIzaSyDSUCmu0vnMT0OzQwdk3MDlBV5InF8eiYY", authDomain: "ondepassa-adc89.firebaseapp.com", projectId: "ondepassa-adc89" };
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1/", DOC = `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/users/`;
 let user = null, fb = null, dirty = load("dirty", []), flushing = Promise.resolve(), known; // dirty: campos ainda não enviados
-const ready = new Promise(r => known = r), mine = f => ({ keys, token, off })[f];
+const ready = new Promise(r => known = r), mine = f => ({ keys, token, off, nope })[f];
+const mix = (a, b) => { const o = { ...a }; for (const k in b || {}) if (!o[k] || b[k].at > o[k].at) o[k] = b[k]; return o; }; // vale a escolha mais recente de cada título
 async function cloud(fields) { // sem argumento lê; com { campo: texto } grava só esses campos
   const r = await fetch(DOC + user.uid + (fields ? "?" + Object.keys(fields).map(f => "updateMask.fieldPaths=" + f).join("&") : ""), { method: fields ? "PATCH" : "GET",
     headers: { Authorization: "Bearer " + await user.getIdToken(), ...(fields ? { "Content-Type": "application/json" } : {}) },
@@ -199,6 +202,7 @@ async function cloud(fields) { // sem argumento lê; com { campo: texto } grava 
 }
 const flush = () => flushing = flushing.catch(() => {}).then(async () => {
   if (!user || !dirty.length) return;
+  if (dirty.includes("nope")) save("nope", nope = mix(nope, (await cloud()).nope)); // não apaga o que outro aparelho escondeu
   const sent = Object.fromEntries(dirty.map(f => [f, JSON.stringify(mine(f) ?? null)]));
   await cloud(sent);
   dirty = dirty.filter(f => JSON.stringify(mine(f) ?? null) !== sent[f]); save("dirty", dirty);
@@ -208,13 +212,14 @@ function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.
 const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps", "trend"];
 async function adopt(u) { // junta o que está neste navegador com o que está na conta
   const was = load("uid", "");
-  if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); }
+  if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "nope", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; dirty = []; startDemo(); }
   user = u; await flush();
   const c = await cloud(), first = load("uid", "") !== u.uid; save("uid", u.uid);
-  if (first && !c.keys?.simkl) { push("keys", "token", "off"); return; }          // conta nova: sobe o que já existe aqui
+  if (first && !c.keys?.simkl) { push("keys", "token", "off", "nope"); return; }          // conta nova: sobe o que já existe aqui
   if (first && !c.token && token && keys.simkl === c.keys.simkl) { push("token"); c.token = token; }
   if (first && token?.refresh !== c.token?.refresh) { snap = null; items = []; }  // pode ser outra conta do Simkl
   keys = c.keys || keys; off = c.off || []; token = c.token || null;
+  save("nope", nope = mix(nope, c.nope)); if (Object.keys(nope).some(k => nope[k].at !== c.nope?.[k]?.at)) push("nope");
   save("keys", keys); save("off", off); save("token", token);
   if (token && demo) { demo = false; items = []; info = {}; snap = null; past = {}; eps = noEps(); news = []; lastSync = 0; }
   else if (!token && !demo) { wipe(LISTA); startDemo(); }
@@ -246,7 +251,7 @@ async function login() {
 }
 async function logout() { // sai só deste navegador; a conta continua guardada
   await flush().catch(() => {}); await fb?.m.signOut(fb.auth).catch(() => {}); user = null;
-  wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); dlg.close();
+  wipe([...LISTA, "keys", "off", "nope", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; dirty = []; startDemo(); dlg.close();
 }
 
 /* ---------- Simkl ---------- */
@@ -542,7 +547,10 @@ function screens() {
 /* ---------- em alta: ranking semanal do TMDB (mundial), com onde assistir no Brasil ---------- */
 let trend = load("trend", {}), trendMine = load("tmine", false), trendNew = load("tnew", false), trendAge = load("tage", ""), trendErr = ""; const trending = new Set(), TP = 5; // trend: {film|tv: {at, p, l: [{r, n, c, ok, bad}]}}
 // trendAge: "" ou quantos anos para trás. O que acabou de ser adicionado continua à vista, para desfazer
-const trendFits = x => (trendAge === "" || x.r.y >= new Date().getFullYear() - trendAge) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)));
+const isNo = r => !!nope[key(r.film, r.tid)]?.on && !have(r) && !was(r);
+function setNo(k, t, y, on) { nope[k] = { t, y, at: Date.now(), on }; save("nope", nope); push("nope"); scr.to === "search" ? drawSearch() : draw(); }
+function refuse(r) { const k = key(r.film, r.tid); setNo(k, r.t, r.y, 1); toast(`${r.t} não vai mais aparecer.`, () => setNo(k, r.t, r.y, 0)); }
+const trendFits = x => !isNo(x.r) && (trendAge === "" || x.r.y >= new Date().getFullYear() - trendAge) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)));
 const trendTodo = a => (trend[a]?.l || []).find(x => !x.ok && !(Date.now() - x.bad < 3e5) && trendFits(x)); // com falha, tenta de novo só depois de 5 min
 async function loadTrend(a) { // lista inteira de uma vez; serviços, só do que passa nos filtros
   const old = trend[a], stale = !old || old.p !== TP || Date.now() - old.at > DAY / 2; if (trending.has(a) || demo || (!stale && !trendTodo(a))) return;
@@ -560,7 +568,7 @@ async function loadTrend(a) { // lista inteira de uma vez; serviços, só do que
 }
 function trendRow({ r, c, n }) {
   const i = have(r), w = !i && was(r), yes = !!(i || w), st = yes ? LISTS[(i || w).status || w.st] : "";
-  return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}</span></button><button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button></div>`;
+  return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}</span></button><div class="two"><button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button>${yes ? "" : `<button class="ck no" data-tno="${r.tid}" title="Não tenho interesse" aria-label="Não tenho interesse em ${esc(r.t)}"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M10.6 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.9 3.8M6.5 6.6A16.5 16.5 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>`}</div></div>`;
 }
 function drawTrend() {
   const all = trend[area]?.l || [], fit = all.filter(trendFits), l = trendMine ? fit.filter(x => x.c?.on.some(o => !off.includes(o.n))) : fit, Y = new Date().getFullYear();
@@ -719,9 +727,9 @@ async function lookFor() {
 }
 function drawSearch() {
   const t = plain(term), my = t ? items.filter(i => plain(name(i) + " " + i.title).includes(t)).slice(0, 30) : [];
-  const res = (t ? found : hot || []).map((r, n) => ({ r, n })).filter(({ r }) => !t || !my.includes(have(r)));
+  const res = (t ? found : hot || []).map((r, n) => ({ r, n })).filter(({ r }) => t ? !my.includes(have(r)) : !isNo(r));
   const card = ({ r, n }) => { const i = have(r), w = !i && was(r), k = key(r.film, r.tid), yes = !!(i || w);
-    return `<div class="g"><button data-res="${n}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w342" + r.img, r.tid)}<strong>${esc(r.t)}</strong><em>${esc([r.film ? "Filme" : "Série", r.y].filter(Boolean).join(", "))}${yes ? "<br>" + LISTS[(i || w).status || w.st] : ""}</em></button><button class="plus" data-add="${n}" aria-pressed="${yes}" ${adding.has(k) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + LISTS[(i || w).status || w.st] : "Quero ver " + r.t)}"><svg viewBox="0 0 24 24"><path d="${yes ? "M5 12.5l4.5 4.5L19 7.5" : "M12 5v14M5 12h14"}"/></svg></button></div>`; };
+    return `<div class="g"><button data-res="${n}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w342" + r.img, r.tid)}<strong>${esc(r.t)}</strong><em>${esc([r.film ? "Filme" : "Série", r.y].filter(Boolean).join(", "))}${yes ? "<br>" + LISTS[(i || w).status || w.st] : isNo(r) ? "<br>Sem interesse" : ""}</em></button><button class="plus" data-add="${n}" aria-pressed="${yes}" ${adding.has(k) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + LISTS[(i || w).status || w.st] : "Quero ver " + r.t)}"><svg viewBox="0 0 24 24"><path d="${yes ? "M5 12.5l4.5 4.5L19 7.5" : "M12 5v14M5 12h14"}"/></svg></button></div>`; };
   $("sres").innerHTML = (my.length ? `<h2 class="sub">Na minha lista</h2><div class="grid">${my.map(i => tile(i, LISTS[i.status] + (on(i).length ? ", " + on(i)[0].n : ""))).join("")}</div>` : "")
     + (demo ? `<p class="empty">Conecte sua conta para buscar e adicionar títulos.</p>` : serr ? `<p class="empty">${esc(serr)}</p>`
       : res.length ? `<h2 class="sub">${t ? "Adicionar à lista" : "Em alta esta semana"}</h2><div class="grid">${res.map(card).join("")}</div>`
@@ -736,6 +744,7 @@ async function want(r) { // marca interesse: entra em "Quero ver" no Simkl
   adding.add(k); scr.to === "search" ? drawSearch() : draw();
   try {
     await write("/sync/add-to-list", { [r.film ? "movies" : "shows"]: [{ to: "plantowatch", title: r.o || r.t, ...(r.y ? { year: r.y } : {}), ids: { tmdb: String(r.tid) } }] });
+    if (nope[k]?.on) setNo(k, r.t, r.y, 0);
     mineNow.add(k); toast(r.film ? "Adicionado aos seus filmes" : "Adicionado a Quero começar"); await pull().catch(() => {}); reread();
   } catch (e) { toast(e instanceof TypeError ? "Sem conexão. Nada foi salvo." : e.message); }
   adding.delete(k); draw();
@@ -995,9 +1004,10 @@ async function preview(r) { // título que ainda não está na lista
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid };
   open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${ORIG(r.o, "")}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
-  <div class="acts"><button class="btn" id="want">Quero ver</button>${ALL(r.film, true)}</div>${MORE}`);
+  <div class="acts"><button class="btn" id="want">Quero ver</button>${ALL(r.film, true)}<button class="btn alt" id="nope">${isNo(r) ? "Voltar a sugerir" : "Não tenho interesse"}</button></div>${MORE}`);
   fillMore({ film: r.film, tid: r.tid }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   bindAll(r.film, at => markAll({ at, film: r.film, list: r.film ? "movies" : "shows", ids: { tmdb: String(r.tid) }, title: r.o || r.t, year: r.y }, () => have(r) || was(r)));
+  if ($("nope")) $("nope").onclick = () => { dlg.close(); if (isNo(r)) { setNo(key(r.film, r.tid), r.t, r.y, 0); toast("Vai voltar a aparecer nas sugestões."); } else refuse(r); };
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
 
@@ -1036,13 +1046,16 @@ function grade(i, what) { // a nota do Simkl vale para o título inteiro
   };
 }
 function askNext() { if (!dlg.open && toRate.length) { const { i, what } = toRate.pop(); grade(i, what); } }
-let tt; function toast(s) { const t = $("toast"); if (dlg.open) dlg.append(t); else document.body.append(t); t.textContent = s; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3500); }
+let tt; function toast(s, undo) { const t = $("toast"); if (dlg.open) dlg.append(t); else document.body.append(t); t.textContent = s; t.hidden = false;
+  if (undo) { const b = document.createElement("button"); b.textContent = "Desfazer"; b.onclick = () => { t.hidden = true; undo(); }; t.append(b); }
+  clearTimeout(tt); tt = setTimeout(() => t.hidden = true, undo ? 7000 : 3500); }
 
 /* ---------- ajustes e conexão ---------- */
 function settings() {
   const all = new Map(); for (const k in info) for (const o of info[k].on || []) all.set(o.n, o);
   for (const k in trend) for (const x of trend[k].l) for (const o of x.c?.on || []) if (!all.has(o.n)) all.set(o.n, o);
   const list = [...all.values()].sort((a, b) => a.n.localeCompare(b.n));
+  const nos = Object.entries(nope).filter(([, v]) => v.on).sort((a, b) => b[1].at - a[1].at);
   const conn = `<label class="f" for="k1">Client ID do Simkl</label><input type="text" id="k1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(keys.simkl)}">
     <label class="f" for="k2">Chave da API do TMDB</label><input type="password" id="k2" autocomplete="off" value="${esc(keys.tmdb)}">
     ${token ? `<label class="f" for="k3">Chave do OMDb (opcional)</label><input type="password" id="k3" autocomplete="off" value="${esc(keys.omdb || "")}"><p class="soft">Para ver a nota do Rotten Tomatoes. <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">Peça a chave grátis</a>, escolha FREE e ative pelo link que chega por e-mail.</p>` : ""}
@@ -1051,6 +1064,7 @@ function settings() {
   const acct = `<h3>Conta</h3>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>.</p><div class="acts"><button class="btn alt" id="leave">Sair deste aparelho</button></div>` : `<p class="soft">Entre para usar o app em outros aparelhos sem digitar as chaves de novo.</p><div class="acts">${G}</div>`}`;
   open(token ? `<h2>Ajustes</h2>${THEMES}${acct}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
     ${list.map(o => `<label class="sv">${logo(o.logo)}<span>${esc(o.n)}</span><input type="checkbox" data-o="${esc(o.n)}" ${off.includes(o.n) ? "" : "checked"}></label>`).join("") || "<p>Aparecem aqui depois da primeira sincronização.</p>"}
+    ${nos.length ? `<h3>Sem interesse</h3><details class="sz"><summary>Títulos escondidos<span>${nos.length}</span></summary>${nos.map(([k, v]) => `<div class="ep"><span>${esc(v.t)}<small>${esc([k.startsWith("movie") ? "Filme" : "Série", v.y].filter(Boolean).join(", "))}</small></span><button class="ck" data-yes="${esc(k)}" aria-label="Voltar a sugerir ${esc(v.t)}">Voltar</button></div>`).join("")}</details>` : ""}
     <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar do Simkl</button></div><h3>Chaves</h3>${conn}`
   : `<h2>Conectar o Simkl</h2>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>. Falta só informar duas chaves gratuitas, uma única vez.</p>` : `<p>Se você já usou o app com sua conta Google, basta entrar. Sem conta, as chaves ficam só neste navegador.</p><div class="acts" style="margin:12px 0 18px">${G}</div>`}
     <ol><li><a href="https://simkl.com/settings/developer/" target="_blank" rel="noopener">No Simkl</a>, crie um app <strong>AUTH V2</strong> do tipo “TV, devices &amp; command line” e copie o Client ID.</li>
@@ -1063,6 +1077,7 @@ function settings() {
     const t = token.refresh; wipe(LISTA);
     token = null; push("token"); oauth("revoke", { client_id: keys.simkl, token: t }).catch(() => {}); startDemo(); dlg.close();
   };
+  $("body").querySelectorAll("[data-yes]").forEach(b => b.onclick = () => { const v = nope[b.dataset.yes]; setNo(b.dataset.yes, v.t, v.y, 0); b.disabled = true; b.textContent = "Voltou"; });
   $("body").querySelectorAll("[data-o]").forEach(b => b.onchange = () => { off = b.checked ? off.filter(n => n !== b.dataset.o) : [...off, b.dataset.o]; save("off", off); push("off"); draw(); });
 }
 async function connect() {
@@ -1125,6 +1140,7 @@ document.addEventListener("click", e => {
   else if (d.area) setArea(d.area);
   else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
   else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
+  else if (d.tno) { const r = trendAt(d.tno); if (r) refuse(r); }
   else if (d.tres || d.tadd) { const r = trendAt(d.tres || d.tadd); if (r) d.tadd ? want(r) : preview(r); }
   else if ("tm" in d) { if (d.tm === "mine") save("tmine", trendMine = !trendMine); else save("tnew", trendNew = !trendNew); draw(); }
   else if (d.lay) { lay = d.lay; save("lay", lay); draw(); }

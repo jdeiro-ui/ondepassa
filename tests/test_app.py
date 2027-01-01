@@ -213,6 +213,10 @@ with sync_playwright() as pw:
     pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.select_option("#tage","3"); t=pg.inner_text("#tl"); assert "Feito" not in t and "Cinema" in t and "2 títulos entre os 3 filmes" in pg.inner_text("#tn"), t; shot()
     pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); t=pg.inner_text("#tl"); assert "Futura" in t and "Nova" not in t and pg.input_value("#tage")=="3", t
     pg.reload(); pg.click("[data-v=trend]"); assert pg.input_value("#tage")=="3" and "Nova" not in pg.inner_text("#tl"); pg.select_option("#tage",""); assert "Nova" in pg.inner_text("#tl")
+    # não tenho interesse: esconde, desfaz, continua na busca por nome e volta por Ajustes; nada vai ao Simkl
+    k=len([l for l in log if l[0]=="POST"]); pg.click("[data-tno='777']"); toast("Nova não vai mais aparecer"); assert "Nova" not in pg.inner_text("#tl"); shot(); pg.click("#toast button"); assert "Nova" in pg.inner_text("#tl")
+    assert not pg.locator("[data-tno='100']").count(), "título da lista não tem o botão"; pg.click("[data-tres='777']"); pg.click("#nope"); toast("não vai mais"); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); assert "Nova" not in pg.inner_text("#tl")
+    pg.click("#cfg"); pg.click("#body details summary"); shot(); pg.click("[data-yes='tv:777']"); pg.click("#close"); assert "Nova" in pg.inner_text("#tl") and stored("nope")["tv:777"]["on"]==0 and len([l for l in log if l[0]=="POST"])==k
     # marcar como visto o que não está na lista: filme e série inteira, com confirmação, erro e pedido de nota
     hist=lambda:[x for x in posts("/sync/history") if '"completed"' in json.dumps(x)]
     pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#all"); pg.click("#all"); pg.click("[data-w=x]"); pg.click("#all"); assert not hist() and "episódios" not in pg.inner_text("#when")
@@ -262,6 +266,8 @@ with sync_playwright() as pw:
     assert "HBO Max" in p2.inner_text("#list") and p2.is_hidden("#demo") and p2.evaluate("JSON.parse(localStorage.getItem('op.keys')).simkl")=="cid"
     docs["ana"]["token"]["stringValue"]=json.dumps({**val("ana","token"),"access":"at2-novo"}); st["only"]="at2-novo"; k=len(log); pg.click("#sync"); pg.wait_for_timeout(1500); synced()
     assert stored("token")["access"]=="at2-novo" and not [l for l in log[k:] if "/oauth2/token" in l[1]], "outro aparelho já renovou: usar o acesso da conta"
+    docs["ana"]["nope"]={"stringValue":json.dumps({**val("ana","nope"),"movie:1":{"t":"Outro","y":2000,"at":9e12,"on":1}})}; pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.click("[data-tno='888']"); pg.wait_for_timeout(600)
+    assert val("ana","nope")["tv:888"]["on"]==1 and val("ana","nope")["movie:1"]["on"]==1 and stored("nope")["movie:1"]["t"]=="Outro", "dois aparelhos não se apagam"; pg.click("[data-v=watching]")
     st["only"]=None; p2.click("#cfg"); p2.screenshot(path=str(OUT/"conta.png")); p2.click("#leave"); p2.wait_for_selector("#enter"); assert p2.evaluate("Object.keys(localStorage).filter(k=>/keys|token|items|uid/.test(k)).length")==0 and val("ana","token"), "sair limpa o aparelho e mantém a conta"
     p2.evaluate("window.who='bia'"); p2.click("#enter"); p2.wait_for_selector("#k1"); assert p2.input_value("#k1")=="" and "Falta só" in p2.inner_text("#body"); p2.screenshot(path=str(OUT/"chaves.png")); c2.close()
     pg.click("#cfg"); shot(); pg.click("#out"); pg.wait_for_timeout(300); assert val("ana","token") is None and val("ana","keys")["simkl"]=="cid"; assert pg.inner_text("#stat")=="Demonstração"

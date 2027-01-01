@@ -11,6 +11,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Três áreas na barra de baixo: Séries (Para ver, Em dia, Em alta, Quero começar, Em pausa), Filmes (Disponíveis agora, Em alta, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
 - "Por serviço" é a "carteira", um cartão por serviço; "Lista"/"Por episódio" mostra o serviço por extenso em cada linha.
 - Em alta: até 100 títulos do ranking semanal do TMDB (mundial, não há ranking por país), guardados por 12 horas, com os filtros de ano de lançamento, "Nos meus serviços" e "Novos para mim" (esconde qualquer título que já esteja no Simkl). Serviços só são consultados para o que passa nos filtros de ano e de novos.
+- Não tenho interesse (`nope`): esconde das sugestões (Em alta e busca vazia), nunca da busca por nome; não grava nada no Simkl. Entre aparelhos, `mix()` junta e vale a escolha mais recente de cada título.
 - Já vi: `past` guarda o título completo de concluídos e abandonados; séries em andamento com episódio visto também entram. Títulos em português vêm de `pt`, só para o que está na tela.
 - Episódios vistos (`eps`): só quando a pessoa toca no botão. Uma leitura completa por lista (`/sync/all-items/{tipo}/{status}` com `extended=full`), guardada, e depois só `date_from`. Nunca usar `/sync/watched`: proibido para apps que sincronizam a lista.
 - Desmarcar: filme sai do histórico; série só perde o último episódio visto (`lw`). NUNCA enviar série a `/sync/history/remove` sem temporada e episódio: o Simkl apaga todo o histórico dela. A exceção é `drop()`, só para títulos nunca começados.
@@ -57,7 +58,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 
 ## Conta Google (Firebase, projeto ondepassa-adc89)
 - Login opcional por popup (redirect não funciona com domínio diferente do authDomain). Só o SDK de Auth é carregado; o Firestore é usado por REST.
-- `users/{uid}` guarda `keys`, `token` e `off` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
+- `users/{uid}` guarda `keys`, `token`, `off` e `nope` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
 - Mudou um desses três campos? Chamar `push("campo")`. Sem rede, ele fica em `dirty` e sobe depois.
 - Antes de renovar o token do Simkl, `refresh()` relê a conta: outro aparelho pode já ter renovado.
 - "Sair deste aparelho" limpa só o navegador; "Desconectar do Simkl" vale para todos os aparelhos.
