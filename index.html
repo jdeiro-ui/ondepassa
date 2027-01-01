@@ -157,7 +157,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.2";
+const DAY = 864e5, APP = "onde-passa", VER = "3.3";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -538,7 +538,7 @@ function screens() {
 }
 
 /* ---------- em alta: ranking semanal do TMDB (mundial), com onde assistir no Brasil ---------- */
-let trend = load("trend", {}), trendMine = false, trendErr = ""; const trending = new Set(); // trend: {film|tv: {at, l: [{r, c}]}}
+let trend = load("trend", {}), trendMine = load("tmine", false), trendNew = load("tnew", false), trendErr = ""; const trending = new Set(); // trend: {film|tv: {at, l: [{r, c}]}}
 async function loadTrend(a) {
   const old = trend[a]; if (trending.has(a) || demo || (old && Date.now() - old.at < DAY / 2)) return;
   trending.add(a); trendErr = ""; let t = 0;
@@ -557,10 +557,11 @@ function trendRow({ r, c, n }) {
   return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}</span></button><button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button></div>`;
 }
 function drawTrend() {
-  const all = trend[area]?.l || [], l = trendMine ? all.filter(x => x.c?.on.some(o => !off.includes(o.n))) : all, wait = all.some(x => !x.c) && trending.has(area);
+  const all = trend[area]?.l || [], l = all.filter(x => (!trendMine || x.c?.on.some(o => !off.includes(o.n))) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)))), // o que acabou de ser adicionado continua à vista, para desfazer
+     wait = all.some(x => !x.c) && trending.has(area);
   $("list").innerHTML = demo ? `<p class="empty">Conecte sua conta para ver o que está em alta.</p>`
-    : (all.length ? `<div class="seg" role="group" aria-label="O que mostrar"><button data-tm="" aria-pressed="${!trendMine}">Todos</button><button data-tm="1" aria-pressed="${trendMine}">Nos meus serviços</button></div><p class="soft" style="padding:0 8px 12px">Os ${area === "film" ? "filmes mais procurados" : "títulos mais procurados"} da semana no mundo.</p>` : "")
-    + (l.length ? l.map(trendRow).join("") : `<p class="empty">${esc(trendErr || (trending.has(area) || !all.length ? "Carregando…" : "Nenhum título em alta está nos seus serviços agora."))}</p>`) + (wait && trendMine && l.length ? `<p class="empty">Consultando os demais…</p>` : "");
+    : (all.length ? `<div class="chips" role="group" aria-label="Filtros" style="padding:0 8px 12px"><button data-tm="mine" aria-pressed="${trendMine}">Nos meus serviços</button><button data-tm="new" aria-pressed="${trendNew}">Novos para mim</button></div><p class="soft" style="padding:0 8px 12px">Os ${area === "film" ? "filmes mais procurados" : "títulos mais procurados"} da semana no mundo.</p>` : "")
+    + (l.length ? l.map(trendRow).join("") : `<p class="empty">${esc(trendErr || (trending.has(area) || !all.length ? "Carregando…" : trendNew ? "Nenhum título em alta passou pelos filtros. Desligue um deles para ver mais." : "Nenhum título em alta está nos seus serviços agora."))}</p>`) + (wait && trendMine && l.length ? `<p class="empty">Consultando os demais…</p>` : "");
   if (!trendErr) loadTrend(area);
 }
 const trendAt = id => trend[area]?.l.find(x => String(x.r.tid) === id)?.r;
@@ -1077,7 +1078,7 @@ document.addEventListener("click", e => {
   else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
   else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
   else if (d.tres || d.tadd) { const r = trendAt(d.tres || d.tadd); if (r) d.tadd ? want(r) : preview(r); }
-  else if ("tm" in d) { trendMine = !!d.tm; draw(); }
+  else if ("tm" in d) { if (d.tm === "mine") save("tmine", trendMine = !trendMine); else save("tnew", trendNew = !trendNew); draw(); }
   else if (d.lay) { lay = d.lay; save("lay", lay); draw(); }
   else if (d.sort) { sortBy = d.sort; save("sort", sortBy); draw(); }
   else if (d.svc) { $("deck").style.setProperty("--t", Math.max(0, b.getBoundingClientRect().top) + "px"); go({ to: "deck", s: d.svc }); }
