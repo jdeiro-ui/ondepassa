@@ -75,7 +75,7 @@ def handle(route):
         E=lambda n,d,t="Nome <i>":{"episode_number":n,"name":t,"air_date":d}
         if p=="/3/tv/100" and "season/2" in qs["append_to_response"][0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
         if p=="/3/tv/510" and "season/3" in qs["append_to_response"][0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
-        if p=="/3/tv/100": return j({"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
+        if p=="/3/tv/100": return j({"last_episode_to_air":{"air_date":D(-1),"season_number":3,"episode_number":2},"seasons":[{"season_number":2,"episode_count":10},{"season_number":3,"episode_count":8}],"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
         if p=="/3/tv/500": return j({"name":"Encerrada","status":"Ended","watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/510": return j({"name":"Com Data","status":"Returning Series","next_episode_to_air":{"air_date":D(1),"season_number":3,"episode_number":1},"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/520": return j({"name":"Sem Data","status":"Returning Series","next_episode_to_air":None,"watch/providers":{"results":{}}})
@@ -97,7 +97,11 @@ with sync_playwright() as pw:
     c.route(re.compile("^https://"),handle)
     c.route("http://app.test/**",lambda r:r.fulfill(path=str(ROOT/(urlparse(r.request.url).path.strip("/") or "index.html"))))
     # demonstração: baralho, arrastar, grade, nota, novidades, voltar
-    pg.goto("http://app.test/"); assert pg.locator("#theme svg").count()==1; assert "[native code]" in pg.evaluate("String(window.open)"), "o login precisa do window.open do navegador"; shot()
+    pg.goto("http://app.test/")
+    # lista por episódio é a tela inicial; serviço por extenso em cada linha; visto com confirmação
+    t=pg.locator(".er").all_inner_texts(); assert len(t)==5 and "A Última Maré" in t[0] and "1 para ver" in t[0] and "Netflix" in t[0] and "Lançado: hoje" in t[0], t
+    shot(); pg.click(".er .ck"); assert pg.inner_text(".er .ck")=="Já vi?"; pg.click("[data-sort]"); assert "faltam menos" in pg.inner_text(".eh"); pg.click("[data-sort]"); pg.click("[data-lay=svc]"); assert pg.locator(".er").count()==0
+    assert pg.locator("#theme svg").count()==1; assert "[native code]" in pg.evaluate("String(window.open)"), "o login precisa do window.open do navegador"; shot()
     pg.click("[data-svc=Netflix]"); shot(); assert pg.inner_text("#dpos")=="1 de 2"; assert pg.evaluate("getComputedStyle(document.querySelector('#foot .alt')).backgroundColor")!="rgb(255, 255, 255)"
     bx=pg.locator("#stage").bounding_box(); y=bx["y"]+bx["height"]/2
     pg.mouse.move(300,y); pg.mouse.down(); pg.mouse.move(200,y,steps=4); pg.mouse.move(100,y,steps=4); pg.mouse.up(); assert pg.inner_text("#dpos")=="2 de 2"
@@ -112,6 +116,9 @@ with sync_playwright() as pw:
     pg.click("text=Quero ver"); t=pg.inner_text("#list"); assert "Canal Prime Video" in t and "Sem streaming" in t; shot()
     assert not pg.locator("#newsrow .nw").count(), "primeira leitura não gera novidade"
     assert pg.locator("img").count()==0, "imagem que falha não pode ficar na tela"
+    # por episódio, dados reais: conta as temporadas pelo TMDB (T2 E4..E10 + T3 E1..E2 = 9)
+    pg.click("text=Assistindo"); pg.click("[data-lay=ep]"); t=pg.inner_text(".er"); assert "T2 E4" in t and "9 para ver" in t and "HBO Max" in t and "Último lançado: ontem" in t, t
+    shot(); pg.reload(); assert pg.locator(".er").count()==1; pg.click("[data-lay=svc]")
     # em dia: séries sem episódio pendente, as com data primeiro
     pg.click("text=Assistindo"); assert "Com Data" not in pg.inner_text("#list") and "1 título" in pg.inner_text("#list")
     pg.click("text=Em dia"); shot(); g=pg.locator("#list .g").all_inner_texts(); assert [x.split("\n")[-2] for x in g]==["Com Data","Sem Data","Encerrada"], g
@@ -127,7 +134,7 @@ with sync_playwright() as pw:
     shot(); pg.click("#more"); t=pg.inner_text("#eps"); assert pg.locator("#eps .ep").count()==9 and "T3 E2" in t and "Sem data" in t and "Episódio 1" not in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden")
     pg.click("text=Quero ver"); pg.click("[data-svc='-']"); pg.click("#stage .k"); pg.wait_for_selector("#eps .ep"); pg.wait_for_function("document.getElementById('sc').textContent.includes('MyAnimeList')"); assert "8,6" in pg.inner_text("#sc") and "Sem nota" in pg.inner_text("#sc"); t=pg.inner_text("#eps"); assert "Anime um" in t and "Extra" not in t and "Sem data" in t; pg.click("#close"); pg.click("#deck [data-back]"); pg.wait_for_selector("#deck",state="hidden"); pg.click("text=Em dia")
     # dados salvos pela versão anterior, sem a data: completa sozinho ao abrir
-    pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i)delete i[k].nx;localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
+    pg.evaluate("()=>{const i=JSON.parse(localStorage['op.info']);for(const k in i){delete i[k].nx;delete i[k].la}localStorage['op.info']=JSON.stringify(i)}"); pg.reload(); pg.click("text=Em dia"); pg.wait_for_function("document.getElementById('list').textContent.includes('amanhã')"); synced()
     # visto + nota gravados no Simkl
     pg.click("text=Assistindo"); pg.click("[data-svc='HBO Max']"); assert "Série <i>A" in pg.inner_text("#foot")
     pg.click("#foot [data-mark]"); assert not posts("/sync/history"); pg.click("#foot [data-mark]"); pg.wait_for_selector(".ns"); assert "T2 E4 visto" in pg.inner_text("#body"); assert pg.is_disabled("#keep")
