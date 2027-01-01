@@ -3,9 +3,17 @@
 App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cada filme ou série está. Interface e mensagens em português do Brasil. Uso principal no celular (Android).
 
 ## Estado atual
-- Tudo em `index.html`: HTML, CSS e JavaScript puros, sem servidor, build ou dependências.
-- Testado só com APIs simuladas. **Ainda não testado com contas reais do Simkl e do TMDB**: essa é a primeira tarefa.
-- Hospedagem ainda não escolhida (opções: subdomínio separado na VM do Google Cloud ou GitHub Pages). Precisa de https.
+- Tudo em `index.html`: HTML, CSS e JavaScript puros, sem servidor, build ou dependências. A fonte fica em `fonts/` (licença OFL).
+- Publicado pelo GitHub Pages a partir da `main`: https://jdeiro-ui.github.io/ondepassa/. Todo push na `main` atualiza o site.
+- Login e leitura da lista já funcionaram com contas reais. Gravações (visto, nota, adicionar, retirar) só foram testadas com APIs simuladas.
+
+## Telas
+- Início: novidades, abas (Assistindo, Quero ver, Em pausa) e a "carteira", um cartão por serviço.
+- Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
+- Novidades: só títulos da lista do usuário. O app compara a consulta atual ao TMDB com a anterior do mesmo título; a data é a do dia em que o app percebeu. A primeira consulta nunca gera novidade.
+- Busca: procura na lista e no TMDB; o + grava em "Quero ver" no Simkl.
+- Nota: pedida depois de cada "Já vi" e, ao sincronizar, para o que foi visto fora do app nos últimos 7 dias.
+- As telas usam `history` para o botão voltar do Android funcionar.
 
 ## Rodar e testar
 - Local: `python3 -m http.server 8000` e abrir http://localhost:8000
@@ -24,6 +32,12 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Remoções não aparecem em `date_from`: quando `removed_from_list` muda, o app relê tudo.
 - Primeira leitura: shows, movies e anime em sequência, nunca em paralelo.
 - Limites: 10 GET/s e 1 POST/s. `client_id`, `app-name` e `app-version` vão em toda chamada.
+- Gravações respondem 201 mesmo sem reconhecer o título: sempre conferir `not_found` (função `write()`).
+- Adicionar a "Quero ver" um título já concluído o tiraria dos concluídos. Por isso o app guarda os concluídos e abandonados em `past` e bloqueia.
+- `/sync/history/remove` sem episódios apaga o título e o histórico: só usar em título de "Quero ver" nunca visto (`canDrop()`).
+- Mudança só de nota não vem em `all-items`: quando `rated_at` muda, ler `/sync/ratings` com `date_from`.
+- A nota (1 a 10) vale para o título inteiro, não por episódio.
+- Mudou o formato dos dados salvos? Aumentar `DATA` para forçar uma leitura completa.
 - Anime é gravado dentro de `shows` em `/sync/history`, com temporada 1 (numeração AniDB).
 
 ## TMDB
@@ -33,7 +47,6 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Uso comercial exige contrato com o TMDB. No Simkl, licença paga a partir de US$ 150/mês de receita.
 
 ## Próximos passos possíveis
-1. Testar com as contas reais e corrigir diferenças no formato das respostas.
-2. Publicar em https.
-3. Instalação na tela inicial (manifest e service worker).
-4. Aviso quando um título de "Quero ver" entrar em um streaming (exige servidor ou tarefa agendada).
+1. Conferir as gravações com a conta real.
+2. Instalação na tela inicial (manifest e service worker).
+3. Notificação no celular quando um título entrar em um streaming (exige servidor ou tarefa agendada).
