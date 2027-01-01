@@ -80,6 +80,11 @@ def handle(route):
         R=lambda i,t,y,k="movie":{"id":i,"media_type":k,("title" if k=="movie" else "name"):t,("release_date" if k=="movie" else "first_air_date"):f"{y}-01-01"}
         if p=="/3/configuration": return j({})
         if p=="/3/find/tt1": return j({"movie_results":[{"id":200}]})
+        if p=="/3/trending/movie/week": return j({"results":[R(601,"Sucesso <b>",2026),R(5,"Feito",2001)] if qs["page"]==["1"] else [R(602,"Cinema",2026),R(601,"Sucesso <b>",2026)]})
+        if p=="/3/trending/tv/week": return j({"results":[{"id":100,"name":"Série <i>A","first_air_date":"2022-01-01","poster_path":None}] if qs["page"]==["1"] else []})
+        if p=="/3/movie/601": return j({"title":"Sucesso <b>","genres":[{"name":"Ação"}],"watch/providers":{"results":{"BR":pr("Netflix")}}})
+        if p=="/3/movie/5" and "watch/providers" in u.query.replace("%2F","/"): return j({"x":1},500) # uma falha não pode virar repetição sem fim
+        if p in("/3/movie/602","/3/movie/5"): return j({"title":"x","genres":[],"watch/providers":{"results":{}}})
         if p=="/3/trending/all/week": return j({"results":[R(600,"Em Alta",2026),{"id":1,"media_type":"person","name":"Pessoa"}]})
         if p=="/3/search/multi": return j({"results":[R(400,"Novo <b>Filme",2026),R(5,"Feito",2001),R(200,"Filme",2020),{"id":1,"media_type":"person","name":"Pessoa"}]})
         if p.startswith("/3/search/tv"): return j({"results":[{"id":300}]})
@@ -190,6 +195,12 @@ with sync_playwright() as pw:
     pg.click("#search [data-back]"); pg.wait_for_selector("#search",state="hidden"); pg.click("[data-area=film]"); pg.wait_for_selector("[data-svc=MUBI]"); pg.click("[data-svc=MUBI]"); pg.click("#foot [data-id]"); pg.click("#drop"); assert not posts("history/remove"); pg.click("#drop"); toast("Retirado")
     assert posts("history/remove")==[{"movies":[{"ids":{"simkl":40}}]}]; pg.wait_for_selector("#deck",state="hidden"); pg.wait_for_timeout(1500)
     pg.click("[data-area=tv]")
+    # em alta: ranking sem repetidos, onde assistir, filtro dos meus serviços, status e adicionar
+    pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.wait_for_function("document.querySelectorAll('#list .er').length===3&&document.querySelectorAll('#list .pl.no').length===2&&document.getElementById('list').textContent.includes('Sem streaming')"); t=pg.locator("#list .er").all_inner_texts()
+    assert "1. Sucesso <b>" in t[0] and "Ação" in t[0] and "Netflix" in t[0] and "Já visto" in t[1] and "3. Cinema" in t[2] and "Sem streaming no Brasil" in t[2], t
+    shot(); pg.click("[data-tm='1']"); assert pg.locator("#list .er").count()==1; k=len(posts("add-to-list")); pg.click("[data-tadd='601']"); toast("Adicionado aos seus filmes"); assert posts("add-to-list")[k:][0]["movies"][0]["ids"]=={"tmdb":"601"}
+    pg.wait_for_timeout(1500); k=len([l for l in log if "/trending/movie" in l[1]]); pg.click("[data-v=can]"); pg.click("[data-v=trend]"); pg.wait_for_timeout(300); assert len([l for l in log if "/trending/movie" in l[1]])==k==2, "ranking guardado por 12 horas"
+    pg.click("[data-tm='']"); pg.click("[data-tres='602']"); pg.wait_for_selector("#want"); pg.click("#close"); pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("#list .er"); assert "Assistindo" in pg.inner_text("#list"); pg.click("[data-v=watching]")
     # novidade: o filme entra em outro serviço
     st["film_on"]=["Netflix","Globoplay"]; pg.click("#cfg"); pg.click("#again"); synced(); pg.wait_for_selector("#newsrow .nw"); assert "Globoplay" in pg.inner_text("#newsrow"); shot()
     assert [x["s"] for x in stored("news")]==["Globoplay"]; pg.click("[data-go=news]"); assert "Globoplay, hoje" in pg.inner_text("#nlist"); pg.click("#news [data-back]")

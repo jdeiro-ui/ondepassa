@@ -8,8 +8,9 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Login e leitura da lista já funcionaram com contas reais. Gravações (visto, nota, adicionar, retirar) só foram testadas com APIs simuladas.
 
 ## Telas
-- Três áreas na barra de baixo: Séries (Para ver, Em dia, Quero começar, Em pausa), Filmes (Disponíveis agora, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
+- Três áreas na barra de baixo: Séries (Para ver, Em dia, Em alta, Quero começar, Em pausa), Filmes (Disponíveis agora, Em alta, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
 - "Por serviço" é a "carteira", um cartão por serviço; "Lista"/"Por episódio" mostra o serviço por extenso em cada linha.
+- Em alta: 40 títulos do ranking semanal do TMDB (mundial, não há ranking por país), guardados por 12 horas, com filtro "Nos meus serviços".
 - Já vi: `past` guarda o título completo de concluídos e abandonados; séries em andamento com episódio visto também entram. Títulos em português vêm de `pt`, só para o que está na tela.
 - Episódios vistos (`eps`): só quando a pessoa toca no botão. Uma leitura completa por lista (`/sync/all-items/{tipo}/{status}` com `extended=full`), guardada, e depois só `date_from`. Nunca usar `/sync/watched`: proibido para apps que sincronizam a lista.
 - Desmarcar: filme sai do histórico; série só perde o último episódio visto (`lw`). NUNCA enviar série a `/sync/history/remove` sem temporada e episódio: o Simkl apaga todo o histórico dela. A exceção é `drop()`, só para títulos nunca começados.

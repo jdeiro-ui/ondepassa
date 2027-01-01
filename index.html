@@ -157,7 +157,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.1";
+const DAY = 864e5, APP = "onde-passa", VER = "3.2";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -203,7 +203,7 @@ const flush = () => flushing = flushing.catch(() => {}).then(async () => {
 });
 function push(...f) { if (!load("uid", "")) return; dirty = [...new Set([...dirty, ...f])]; save("dirty", dirty); flush().catch(() => {}); }
 function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} } }
-const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps"];
+const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps", "trend"];
 async function adopt(u) { // junta o que está neste navegador com o que está na conta
   const was = load("uid", "");
   if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "uid", "dirty"]); keys = {}; token = null; off = []; dirty = []; startDemo(); }
@@ -467,7 +467,7 @@ const active = id => items.find(x => String(x.id) === String(id)), byId = id => 
 const LISTS = { watching: "Assistindo", plantowatch: "Quero ver", hold: "Em pausa", completed: "Já visto", dropped: "Abandonado" };
 
 // Séries: "Para ver" só mostra o que já tem episódio lançado. Filmes: "Disponíveis agora" ou "Sem streaming"
-const TABS = { tv: [["watching", "Para ver"], ["ok", "Em dia"], ["plantowatch", "Quero começar"], ["hold", "Em pausa"]], film: [["can", "Disponíveis agora"], ["wait", "Sem streaming"], ["done", "Já vi"]], seen: [] };
+const TABS = { tv: [["watching", "Para ver"], ["ok", "Em dia"], ["trend", "Em alta"], ["plantowatch", "Quero começar"], ["hold", "Em pausa"]], film: [["can", "Disponíveis agora"], ["trend", "Em alta"], ["wait", "Sem streaming"], ["done", "Já vi"]], seen: [] };
 const inTab = () => area === "film" ? items.filter(i => i.film && (view === "can") === (!info[i.id] || on(i).length > 0)) : items.filter(i => !i.film && (view === "ok" ? caught(i) : i.status === view && (view !== "watching" || i.next)));
 const soon = i => { const n = info[i.id]?.nx; return n && new Date(n.d + "T23:59:59") >= new Date() ? n : null; };
 const day = d => { const t = new Date(d + "T12:00"), n = Math.round((t - new Date().setHours(12, 0, 0, 0)) / DAY);
@@ -489,8 +489,8 @@ const ago = t => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new D
 /* Lista por episódio: o que há para ver e em qual serviço */
 let lay = load("lay", "ep"), sortBy = load("sort", "new");
 const CK = `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-function place4(i) { // onde passa, sempre por extenso
-  const c = info[i.id], l = on(i), pill = (n, bg) => `<span class="pl" style="--c:${bg}">${esc(n)}</span>`;
+function place4(i, c = info[i.id]) { // onde passa, sempre por extenso
+  const l = (c?.on || []).filter(o => !off.includes(o.n)), pill = (n, bg) => `<span class="pl" style="--c:${bg}">${esc(n)}</span>`;
   if (!c) return `<span class="pl no">Consultando onde assistir…</span>`;
   if (l.length) return l.slice(0, 2).map(o => pill(o.n, color(o.n))).join("") + (l.length > 2 ? `<span class="pl no">+${l.length - 2}</span>` : "");
   return `<span class="pl no">${c.on?.length ? "Fora dos seus serviços: " + esc(c.on[0].n) : "Sem streaming no Brasil"}</span>`;
@@ -517,6 +517,7 @@ function draw() {
   $("newsrow").innerHTML = lay === "ep" ? (nw.length ? `<button class="sec mini" data-go="news">Novidades<i>${nw.slice(0, 3).map(n => poster(n.i, 92)).join("")}</i><span>Ver ${nw.length}</span></button>` : "") : nw.length ? `<button class="sec" data-go="news">Novidades<span>Ver todas</span></button><div class="scr">${nw.slice(0, 12).map(n => `<button class="nw" data-id="${esc(n.i.id)}">${poster(n.i, 185)}<span>${esc(n.s[0])}</span></button>`).join("")}</div>`
     : items.length ? `<h2 class="sec">Novidades</h2><p class="hint">Quando um título da sua lista entrar em um streaming, ele aparece aqui.</p>` : "";
   if (x) $("newsrow").querySelector(".scr").scrollLeft = x;
+  if (view === "trend") { $("kinds").hidden = true; $("hlist").innerHTML = ""; drawTrend(); return screens(); }
   if (hist()) { $("kinds").hidden = true; $("list").innerHTML = ""; drawSeen(); return screens(); }
   $("hlist").innerHTML = "";
   const tab = inTab(), ks = area === "film" ? [] : KINDS.filter(([k]) => !k || tab.some(i => isK(i, k)));
@@ -535,6 +536,34 @@ function draw() {
 function screens() {
   if (scr.to === "deck") drawDeck(); if (scr.to === "news") drawNews(); if (scr.to === "search") drawSearch();
 }
+
+/* ---------- em alta: ranking semanal do TMDB (mundial), com onde assistir no Brasil ---------- */
+let trend = load("trend", {}), trendMine = false, trendErr = ""; const trending = new Set(); // trend: {film|tv: {at, l: [{r, c}]}}
+async function loadTrend(a) {
+  const old = trend[a]; if (trending.has(a) || demo || (old && Date.now() - old.at < DAY / 2)) return;
+  trending.add(a); trendErr = ""; let t = 0;
+  try {
+    const pages = await Promise.all([1, 2].map(page => tmdb(`/trending/${a === "film" ? "movie" : "tv"}/week`, { page }))), seen = new Set();
+    const l = pages.flatMap(p => pick((p?.results || []).map(x => ({ ...x, media_type: a === "film" ? "movie" : "tv" })))).filter(r => !seen.has(r.tid) && seen.add(r.tid)).map((r, n) => ({ r, n: n + 1, c: old?.l.find(x => x.r.tid === r.tid)?.c }));
+    trend[a] = { at: 0, l }; draw();
+    const todo = [...l]; let fails = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const x = todo.shift(); try { const c = await facts(x.r.film, x.r.tid); x.c = c ? { on: c.on, g: c.g, min: c.min } : { on: [] }; } catch { fails++; } if (Date.now() - t > 1200) { t = Date.now(); if (view === "trend") draw(); } } }));
+    trend[a].at = Date.now() - (fails ? DAY / 2 - 3e5 : 0); save("trend", trend); // com falhas, tenta de novo só depois de 5 min
+  } catch (e) { trendErr = e instanceof TypeError ? "Sem conexão. Toque em Em alta para tentar de novo." : e.message; }
+  trending.delete(a); if (view === "trend") draw();
+}
+function trendRow({ r, c, n }) {
+  const i = have(r), w = !i && was(r), yes = !!(i || w), st = yes ? LISTS[(i || w).status || w.st] : "";
+  return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}</span></button><button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button></div>`;
+}
+function drawTrend() {
+  const all = trend[area]?.l || [], l = trendMine ? all.filter(x => x.c?.on.some(o => !off.includes(o.n))) : all, wait = all.some(x => !x.c) && trending.has(area);
+  $("list").innerHTML = demo ? `<p class="empty">Conecte sua conta para ver o que está em alta.</p>`
+    : (all.length ? `<div class="seg" role="group" aria-label="O que mostrar"><button data-tm="" aria-pressed="${!trendMine}">Todos</button><button data-tm="1" aria-pressed="${trendMine}">Nos meus serviços</button></div><p class="soft" style="padding:0 8px 12px">Os ${area === "film" ? "filmes mais procurados" : "títulos mais procurados"} da semana no mundo.</p>` : "")
+    + (l.length ? l.map(trendRow).join("") : `<p class="empty">${esc(trendErr || (trending.has(area) || !all.length ? "Carregando…" : "Nenhum título em alta está nos seus serviços agora."))}</p>`) + (wait && trendMine && l.length ? `<p class="empty">Consultando os demais…</p>` : "");
+  if (!trendErr) loadTrend(area);
+}
+const trendAt = id => trend[area]?.l.find(x => String(x.r.tid) === id)?.r;
 
 /* ---------- já vi ---------- */
 const hist = () => area === "seen" || view === "done", kindNow = () => view === "done" ? "film" : hk; // "Já vi" geral ou só de filmes
@@ -692,7 +721,7 @@ async function want(r) { // marca interesse: entra em "Quero ver" no Simkl
   if (i) return detail(i);
   if (w) return toast(w.st === "dropped" ? "Este título está como abandonado no seu Simkl." : "Você já viu este título."); // adicionar tiraria dos concluídos
   if (adding.has(k)) return;
-  adding.add(k); drawSearch();
+  adding.add(k); scr.to === "search" ? drawSearch() : draw();
   try {
     await write("/sync/add-to-list", { [r.film ? "movies" : "shows"]: [{ to: "plantowatch", title: r.o || r.t, ...(r.y ? { year: r.y } : {}), ids: { tmdb: String(r.tid) } }] });
     mineNow.add(k); toast(r.film ? "Adicionado aos seus filmes" : "Adicionado a Quero começar"); await pull().catch(() => {}); reread();
@@ -963,6 +992,7 @@ let tt; function toast(s) { const t = $("toast"); if (dlg.open) dlg.append(t); e
 /* ---------- ajustes e conexão ---------- */
 function settings() {
   const all = new Map(); for (const k in info) for (const o of info[k].on || []) all.set(o.n, o);
+  for (const k in trend) for (const x of trend[k].l) for (const o of x.c?.on || []) if (!all.has(o.n)) all.set(o.n, o);
   const list = [...all.values()].sort((a, b) => a.n.localeCompare(b.n));
   const conn = `<label class="f" for="k1">Client ID do Simkl</label><input type="text" id="k1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(keys.simkl)}">
     <label class="f" for="k2">Chave da API do TMDB</label><input type="password" id="k2" autocomplete="off" value="${esc(keys.tmdb)}">
@@ -1031,7 +1061,7 @@ function startDemo() {
 }
 
 /* ---------- eventos ---------- */
-$("tabs").onclick = e => { const v = e.target.dataset.v; if (v) { view = v; clearSeen(); draw(); } };
+$("tabs").onclick = e => { const v = e.target.dataset.v; if (v) { view = v; clearSeen(); trendErr = ""; draw(); } };
 $("kinds").onclick = e => { const b = e.target.closest("button"); if (b) { kind = b.dataset.k; draw(); } };
 $("nchips").onclick = e => { const b = e.target.closest("button"); if (b) { nsvc = b.dataset.n; drawNews(); } };
 $("hq").oninput = e => { hterm = e.target.value.trim(); seekSeen(); };
@@ -1046,6 +1076,8 @@ document.addEventListener("click", e => {
   else if (d.area) setArea(d.area);
   else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
   else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
+  else if (d.tres || d.tadd) { const r = trendAt(d.tres || d.tadd); if (r) d.tadd ? want(r) : preview(r); }
+  else if ("tm" in d) { trendMine = !!d.tm; draw(); }
   else if (d.lay) { lay = d.lay; save("lay", lay); draw(); }
   else if (d.sort) { sortBy = d.sort; save("sort", sortBy); draw(); }
   else if (d.svc) { $("deck").style.setProperty("--t", Math.max(0, b.getBoundingClientRect().top) + "px"); go({ to: "deck", s: d.svc }); }
