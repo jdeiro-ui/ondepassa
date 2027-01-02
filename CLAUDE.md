@@ -8,7 +8,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Login e leitura da lista já funcionaram com contas reais. Gravações (visto, nota, adicionar, retirar) só foram testadas com APIs simuladas.
 
 ## Telas
-- Três áreas na barra de baixo: Séries (Para ver, Em dia, Em alta, Quero começar, Em pausa), Filmes (Disponíveis agora, Em alta, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
+- Três áreas na barra de baixo: Séries (Para ver, Agenda, Em dia, Em alta, Quero começar, Em pausa), Filmes (Disponíveis agora, Em alta, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
 - "Por serviço" é a "carteira", um cartão por serviço; "Lista"/"Por episódio" mostra o serviço por extenso em cada linha.
 - Em alta: até 100 títulos do ranking semanal do TMDB (mundial, não há ranking por país), guardados por 12 horas, com os filtros de ano de lançamento, "Nos meus serviços" e "Novos para mim" (esconde qualquer título que já esteja no Simkl). Serviços só são consultados para o que passa nos filtros de ano e de novos.
 - Não tenho interesse (`nope`): esconde das sugestões (Em alta e busca vazia), nunca da busca por nome; não grava nada no Simkl. Entre aparelhos, `mix()` junta e vale a escolha mais recente de cada título.
@@ -17,6 +17,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Episódios vistos (`eps`): só quando a pessoa toca no botão. Uma leitura completa por lista (`/sync/all-items/{tipo}/{status}` com `extended=full`), guardada, e depois só `date_from`. Nunca usar `/sync/watched`: proibido para apps que sincronizam a lista.
 - Desmarcar: filme sai do histórico; série só perde o último episódio visto (`lw`). NUNCA enviar série a `/sync/history/remove` sem temporada e episódio: o Simkl apaga todo o histórico dela. A exceção é `drop()`, só para títulos nunca começados.
 - Assistindo abre "Por episódio" (uma linha por série, com o serviço por extenso, `left()` e a data do último lançado); "Por serviço" é a carteira. "Para ver" e a ordem usam `up`, as datas de `/tv/episodes/{id}` e `/anime/episodes/{id}` do Simkl. Não usar o TMDB para isso (registra com atraso o que saiu hoje) nem as contagens do Simkl (ficam velhas).
+- Agenda (`agenda`): próximos episódios por dia, de `up` (Simkl); sem data lá, usa `nx` do TMDB. De "Quero começar", só estreias de temporada.
 - Em dia: séries em `watching` sem `next_to_watch`, em grade, ordenadas pela data do próximo episódio (`next_episode_to_air` do TMDB, campo `nx`).
 - Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
 - No celular (até 600px), baralho e ficha ocupam a tela toda; só o pedido de nota (`open(html, true)`) é painel parcial.

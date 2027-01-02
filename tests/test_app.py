@@ -59,6 +59,8 @@ def handle(route):
         if p=="/tv/episodes/10": # T3 E2 saiu há 2 min e o TMDB ainda não sabe; T3 E3 sai daqui a 1 hora
             at=lambda h:(datetime.now(timezone.utc)+timedelta(hours=h)).isoformat(timespec="seconds"); E4=lambda s_,n,h,a:{"type":"episode","season":s_,"episode":n,"title":"x","aired":a,"date":at(h)}
             return j([E4(2,n,-900+n,True) for n in range(1,11)]+[E4(3,1,-170,True),E4(3,2,-.03,False),E4(3,3,1,False),{"type":"special","season":0,"episode":1,"aired":True,"date":at(-1)}])
+        if p=="/tv/episodes/50": # em dia: dois episódios no mesmo dia, estreia de temporada
+            z=(datetime.now()+timedelta(days=3)).replace(hour=12).astimezone().isoformat(timespec="seconds"); return j([{"type":"episode","season":1,"episode":8,"aired":True,"date":"2020-01-01T00:00:00Z"}]+[{"type":"episode","season":2,"episode":n,"title":"x","aired":False,"date":z} for n in(1,2)])
         if re.match("/tv/episodes/",p): return j([])
         if p=="/anime/episodes/30": return j([{"type":"special","season":0,"episode":1,"title":"Extra","aired":True},{"type":"episode","episode":1,"title":"Anime um","aired":True,"date":"2013-04-07T00:00:00+09:00"},{"type":"episode","episode":2,"title":"Anime dois","aired":False,"date":None}])
         if p=="/sync/history" and '"completed"' in body: # título inteiro
@@ -216,6 +218,9 @@ with sync_playwright() as pw:
     pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.select_option("#tage","3"); t=pg.inner_text("#tl"); assert "Feito" not in t and "Cinema" in t and "2 títulos entre os 3 filmes" in pg.inner_text("#tn"), t; shot()
     pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); t=pg.inner_text("#tl"); assert "Futura" in t and "Nova" not in t and pg.input_value("#tage")=="3", t
     pg.reload(); pg.click("[data-v=trend]"); assert pg.input_value("#tage")=="3" and "Nova" not in pg.inner_text("#tl"); pg.select_option("#tage",""); assert "Nova" in pg.inner_text("#tl")
+    # agenda: por dia, junta episódios do mesmo dia, usa o TMDB quando o Simkl não tem data, ignora o que já passou
+    pg.click("[data-area=tv]"); pg.click("[data-v=cal]"); pg.wait_for_selector("#list .mo"); t=pg.inner_text("#list"); assert "T2 E1 a E2" in t and "2 episódios" in t and "Estreia da temporada" in t and "T1 E8" not in t and re.search("T3 E2 a E3|T3 E3",t) and "Amanhã" in t and t.index("Amanhã")<t.index("T2 E1 a E2"), t; shot()
+    pg.click("#list [data-id='50']"); pg.wait_for_selector("#body h2"); pg.click("#close"); pg.click("[data-v=trend]")
     # se você gosta disso: onde passa, abre a sugestão, volta; o recusado some
     pg.click("[data-tres='100']"); pg.wait_for_selector("#like button"); pg.locator("#like").scroll_into_view_if_needed(); pg.wait_for_function("document.getElementById('like').textContent.includes('Netflix')"); t=pg.inner_text("#like"); assert "Parecida <b>" in t and "Fora dos seus serviços" in t and "Assistindo" in t, t; shot()
     pg.click("#like [data-n='1']"); pg.wait_for_selector("#prev"); assert "Parecida" in pg.inner_text("#body h2"); shot(); pg.click("#prev"); pg.wait_for_selector("#like button"); assert not pg.locator("#prev").count() and "Série" in pg.inner_text("#body h2")
