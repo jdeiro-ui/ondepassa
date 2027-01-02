@@ -8,7 +8,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Login e leitura da lista já funcionaram com contas reais. Gravações (visto, nota, adicionar, retirar) só foram testadas com APIs simuladas.
 
 ## Telas
-- Três áreas na barra de baixo: Séries (Para ver, Agenda, Em dia, Em alta, Quero começar, Em pausa), Filmes (Disponíveis agora, Em alta, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
+- Três áreas na barra de baixo: Séries (Para ver, Em progresso, Agenda, Em dia, Em alta, Quero começar, Em pausa), Filmes (Disponíveis agora, Em progresso, Em alta, Sem streaming, Já vi) e Já vi. O botão voltar leva a Séries. Animes ficam em Séries, com filtro; filme de anime (`film`) fica em Filmes.
 - "Por serviço" é a "carteira", um cartão por serviço; "Lista"/"Por episódio" mostra o serviço por extenso em cada linha.
 - Em alta: até 100 títulos do ranking semanal do TMDB (mundial, não há ranking por país), guardados por 12 horas, com os filtros de ano de lançamento, "Nos meus serviços" e "Novos para mim" (esconde qualquer título que já esteja no Simkl). Serviços só são consultados para o que passa nos filtros de ano e de novos.
 - Não tenho interesse (`nope`): esconde das sugestões (Em alta e busca vazia), nunca da busca por nome; não grava nada no Simkl. Entre aparelhos, `mix()` junta e vale a escolha mais recente de cada título.
@@ -18,6 +18,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Desmarcar: filme sai do histórico; série só perde o último episódio visto (`lw`). NUNCA enviar série a `/sync/history/remove` sem temporada e episódio: o Simkl apaga todo o histórico dela. A exceção é `drop()`, só para títulos nunca começados.
 - Assistindo abre "Por episódio" (uma linha por série, com o serviço por extenso, `left()` e a data do último lançado); "Por serviço" é a carteira. "Para ver" e a ordem usam `up`, as datas de `/tv/episodes/{id}` e `/anime/episodes/{id}` do Simkl. Não usar o TMDB para isso (registra com atraso o que saiu hoje) nem as contagens do Simkl (ficam velhas).
 - Agenda (`agenda`): próximos episódios por dia, de `up` (Simkl); sem data lá, usa `nx` do TMDB. De "Quero começar", só estreias de temporada.
+- Em progresso (`halves`): junta `prog` (marcado com "Parei no meio", na conta, sem prazo; `pct: null` = não lembra) com `plays`, as pausas de `/sync/playback` gravadas por players como o Nuvio (o Simkl as apaga em 7 dias no plano grátis). Só ler quando o `playback` de `/sync/activities` mudar; o app nunca grava pausas. Some ao marcar como visto. "Estou vendo" passa a série para `watching` sem marcar episódio.
 - Em dia: séries em `watching` sem `next_to_watch`, em grade, ordenadas pela data do próximo episódio (`next_episode_to_air` do TMDB, campo `nx`).
 - Tocar em um serviço abre o "baralho" (só os cartões próximos existem na página) ou a grade.
 - No celular (até 600px), baralho e ficha ocupam a tela toda; só o pedido de nota (`open(html, true)`) é painel parcial.
@@ -66,7 +67,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 
 ## Conta Google (Firebase, projeto ondepassa-adc89)
 - Login opcional por popup (redirect não funciona com domínio diferente do authDomain). Só o SDK de Auth é carregado; o Firestore é usado por REST.
-- `users/{uid}` guarda `keys`, `token`, `off`, `nope` e `asked` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
+- `users/{uid}` guarda `keys`, `token`, `off`, `nope`, `asked` e `prog` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
 - Mudou um desses campos? Chamar `push("campo")`. Sem rede, ele fica em `dirty` e sobe depois.
 - Antes de renovar o token do Simkl, `refresh()` relê a conta: outro aparelho pode já ter renovado.
 - "Sair deste aparelho" limpa só o navegador; "Desconectar do Simkl" vale para todos os aparelhos.

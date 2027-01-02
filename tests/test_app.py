@@ -42,7 +42,7 @@ def handle(route):
         if p=="/oauth2/revoke": return j({})
         if st.get("only") and st["only"]!=q.headers.get("authorization","")[7:]: return j({"error":"x"},401)
         if st["expire"] and "at2" not in q.headers.get("authorization",""): return j({"error":"x"},401)
-        if p=="/sync/activities": return j({"all":T(st["act"]),"tv_shows":{"removed_from_list":st["rm"],"rated_at":st["rated"]}})
+        if p=="/sync/activities": return j({"all":T(st["act"]),"tv_shows":{"removed_from_list":st["rm"],"rated_at":st["rated"],"playback":st.get("pb","")}})
         mv={"status":"plantowatch","added_to_watchlist_at":"2026-01-01T00:00:00Z","movie":{"title":"Film","year":2020,"ids":{"simkl":20,"imdb":"tt1"}}}
         done={"status":"completed","last_watched_at":"2026-11-20T12:00:00Z","user_rating":None,"movie":{"title":"Done","year":2001,"ids":{"simkl":21,"tmdb":"5"}}}
         if "episode_watched_at" in u.query: # T2 com datas; 2 episódios a menos que o total, marcados de uma vez
@@ -52,6 +52,9 @@ def handle(route):
         if p=="/sync/all-items/movies": return j({"movies":([] if st.get("undone") else [done,{"status":"completed","last_watched_at":"2026-10-02T12:00:00Z","user_rating":9,"movie":{"title":"Older","year":1999,"ids":{"simkl":22,"tmdb":"700"}}}])+([] if st["gone"] else [mv])+([NEW] if st["added"] else [])})
         if p=="/sync/all-items/anime": return j({"anime":[{"status":"plantowatch","anime_type":"tv","next_to_watch":"E01","show":{"title":"Ani","year":1998,"ids":{"simkl":30}}}]})
         if p=="/sync/all-items": w=st.get("whole",[]); return j({"shows":[show()]+[x for x in w if "show" in x],"movies":([NEW] if st["added"] else [])+[x for x in w if "movie" in x]})
+        if p=="/sync/playback":
+            assert q.method=="GET"; PB=lambda t,pc,at,**k:{"id":1,"progress":pc,"paused_at":at,"type":t,**k}; now=datetime.now(timezone.utc).isoformat(timespec="seconds"); M=lambda t,i,**k:{"title":t,"year":2020,"ids":{"simkl":i,**k}}
+            return j([PB("movie",45.2,now,movie=M("Film",20)),PB("movie",50,"2026-01-01T00:00:00Z",movie=M("Done",21,tmdb="5")),PB("movie",1,now,movie=M("Abriu sem querer",98)),PB("episode",30,now,episode={"season":2,"number":st["ep"]},show=M("Série",10))] if st.get("pb") else [])
         if p=="/sync/ratings" and q.method=="GET": return j({"shows":[show()]})
         if p=="/sync/ratings":
             if "shows" in json.loads(body): st["rate"]=json.loads(body)["shows"][0]["rating"]; st["act"]+=1; st["rated"]+="x"
@@ -221,6 +224,19 @@ with sync_playwright() as pw:
     # agenda: por dia, junta episódios do mesmo dia, usa o TMDB quando o Simkl não tem data, ignora o que já passou
     pg.click("[data-area=tv]"); pg.click("[data-v=cal]"); pg.wait_for_selector("#list .mo"); t=pg.inner_text("#list"); assert "T2 E1 a E2" in t and "2 episódios" in t and "Estreia da temporada" in t and "T1 E8" not in t and re.search("T3 E2 a E3|T3 E3",t) and "Amanhã" in t and t.index("Amanhã")<t.index("T2 E1 a E2"), t; shot()
     pg.click("#list [data-id='50']"); pg.wait_for_selector("#body h2"); pg.click("#close"); pg.click("[data-v=trend]")
+    # em progresso: pausas do Simkl (sem as já vistas), marcar à mão, mudar, retirar, desfazer e terminar
+    R=lambda:len([l for l in log if l[1].endswith("/sync/playback")]); r0=R(); st["pb"]="x"; st["act"]+=1; pg.click("#sync"); pg.wait_for_function("!document.getElementById('sync').classList.contains('busy')"); assert R()==r0+1
+    pg.click("#sync"); pg.wait_for_function("!document.getElementById('sync').classList.contains('busy')"); assert R()==r0+1, "só relê quando muda"
+    pg.click("[data-v=half]"); pg.wait_for_selector("#list .er"); t=pg.inner_text("#list"); assert pg.locator("#list .er").count()==1 and "T2 E%d"%st["ep"] in t and "Parou em" in t, t; shot()
+    pg.click("[data-area=film]"); pg.click("[data-v=half]"); pg.wait_for_selector("#list .er"); t=pg.inner_text("#list"); assert pg.locator("#list .er").count()==1 and "Done" not in t and "Abriu" not in t, t; shot()
+    pg.click("#list [data-hoff]"); toast("Retirado de Em progresso"); assert not pg.locator("#list .er").count(); pg.click("#toast button"); assert pg.locator("#list .er").count()==1
+    pg.click("#list [data-half]"); pg.click("#stop"); pg.wait_for_selector("#rg"); pg.fill("#rg","70"); shot(); pg.click("#where4 [data-w=ok]"); toast("Guardado"); assert "Parou em" in pg.inner_text("#list")
+    pg.click("#list [data-half]"); pg.click("#stop"); pg.click("#where4 [data-w=idk]"); assert "Começado, hoje" in pg.inner_text("#list")
+    pg.reload(); pg.click("[data-area=film]"); pg.click("[data-v=half]"); assert "Começado, hoje" in pg.inner_text("#list"), "fica salvo e vale mais que a pausa antiga"
+    pg.click("[data-v=trend]"); pg.wait_for_selector("[data-tres='602']"); pg.click("[data-tres='602']"); pg.wait_for_selector("#stop"); pg.click("#stop"); pg.click("#where4 [data-w=ok]"); pg.click("[data-v=half]"); assert pg.locator("#list .er").count()==2; assert not [l for l in log if "scrobble" in l[1] or (l[0]=="DELETE")]
+    pg.click("#list .er >> nth=0 >> [data-half]"); pg.wait_for_selector("#stop"); pg.click("#stop"); pg.click("#where4 [data-w=off]"); toast("Retirado"); assert pg.locator("#list .er").count()==1
+    k=len(posts("add-to-list")); pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.click("[data-tres='777']"); pg.click("#begin"); toast("Para ver"); assert posts("add-to-list")[k:]==[{"shows":[{"to":"watching","ids":{"tmdb":"777"}}]}]
+    pg.evaluate("for(const k of ['prog','plays'])localStorage.removeItem('op.'+k)"); pg.reload(); pg.click("[data-v=trend]")
     # se você gosta disso: onde passa, abre a sugestão, volta; o recusado some
     pg.click("[data-tres='100']"); pg.wait_for_selector("#like button"); pg.locator("#like").scroll_into_view_if_needed(); pg.wait_for_function("document.getElementById('like').textContent.includes('Netflix')"); t=pg.inner_text("#like"); assert "Parecida <b>" in t and "Fora dos seus serviços" in t and "Assistindo" in t, t; shot()
     pg.click("#like [data-n='1']"); pg.wait_for_selector("#prev"); assert "Parecida" in pg.inner_text("#body h2"); shot(); pg.click("#prev"); pg.wait_for_selector("#like button"); assert not pg.locator("#prev").count() and "Série" in pg.inner_text("#body h2")
