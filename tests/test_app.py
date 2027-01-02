@@ -227,14 +227,12 @@ with sync_playwright() as pw:
     # em progresso: pausas do Simkl (sem as já vistas), marcar à mão, mudar, retirar, desfazer e terminar
     R=lambda:len([l for l in log if l[1].endswith("/sync/playback")]); r0=R(); st["pb"]="x"; st["act"]+=1; pg.click("#sync"); pg.wait_for_function("!document.getElementById('sync').classList.contains('busy')"); assert R()==r0+1
     pg.click("#sync"); pg.wait_for_function("!document.getElementById('sync').classList.contains('busy')"); assert R()==r0+1, "só relê quando muda"
-    pg.click("[data-v=half]"); pg.wait_for_selector("#list .er"); t=pg.inner_text("#list"); assert pg.locator("#list .er").count()==1 and "T2 E%d"%st["ep"] in t and "Parou em" in t, t; shot()
+    pg.click("[data-v=half]"); pg.wait_for_selector("#list .er"); t=pg.inner_text("#list"); assert pg.locator("#list .er").count()==1 and "T2 E%d"%st["ep"] in t and "Começado: hoje" in t and "Parou" not in t, t; shot()
     pg.click("[data-area=film]"); pg.click("[data-v=half]"); pg.wait_for_selector("#list .er"); t=pg.inner_text("#list"); assert pg.locator("#list .er").count()==1 and "Done" not in t and "Abriu" not in t, t; shot()
     pg.click("#list [data-hoff]"); toast("Retirado de Em progresso"); assert not pg.locator("#list .er").count(); pg.click("#toast button"); assert pg.locator("#list .er").count()==1
-    pg.click("#list [data-half]"); pg.click("#stop"); pg.wait_for_selector("#rg"); pg.fill("#rg","70"); shot(); pg.click("#where4 [data-w=ok]"); toast("Guardado"); assert "Parou em" in pg.inner_text("#list")
-    pg.click("#list [data-half]"); pg.click("#stop"); pg.click("#where4 [data-w=idk]"); assert "Começado, hoje" in pg.inner_text("#list")
-    pg.reload(); pg.click("[data-area=film]"); pg.click("[data-v=half]"); assert "Começado, hoje" in pg.inner_text("#list"), "fica salvo e vale mais que a pausa antiga"
-    pg.click("[data-v=trend]"); pg.wait_for_selector("[data-tres='602']"); pg.click("[data-tres='602']"); pg.wait_for_selector("#stop"); pg.click("#stop"); pg.click("#where4 [data-w=ok]"); pg.click("[data-v=half]"); assert pg.locator("#list .er").count()==2; assert not [l for l in log if "scrobble" in l[1] or (l[0]=="DELETE")]
-    pg.click("#list .er >> nth=0 >> [data-half]"); pg.wait_for_selector("#stop"); pg.click("#stop"); pg.click("#where4 [data-w=off]"); toast("Retirado"); assert pg.locator("#list .er").count()==1
+    pg.click("#list [data-half]"); pg.wait_for_selector("#stop"); assert "Tirar" in pg.inner_text("#stop"); pg.click("#stop"); toast("Retirado"); assert not pg.locator("#list .er").count(); pg.reload(); pg.click("[data-area=film]"); pg.click("[data-v=half]"); assert not pg.locator("#list .er").count(), "retirado fica salvo"
+    pg.click("[data-v=trend]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#stop"); assert pg.inner_text("#stop")=="Estou vendo"; shot(); pg.click("#stop"); toast("Guardado"); pg.click("[data-v=half]"); assert pg.locator("#list .er").count()==1; assert not [l for l in log if "scrobble" in l[1] or l[0]=="DELETE"]
+    pg.reload(); pg.click("[data-area=film]"); pg.click("[data-v=half]"); assert pg.locator("#list .er").count()==1; pg.click("#list [data-half]"); pg.click("#stop"); toast("Retirado"); assert not pg.locator("#list .er").count()
     k=len(posts("add-to-list")); pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.click("[data-tres='777']"); pg.click("#begin"); toast("Para ver"); assert posts("add-to-list")[k:]==[{"shows":[{"to":"watching","ids":{"tmdb":"777"}}]}]
     pg.evaluate("for(const k of ['prog','plays'])localStorage.removeItem('op.'+k)"); pg.reload(); pg.click("[data-v=trend]")
     # se você gosta disso: onde passa, abre a sugestão, volta; o recusado some

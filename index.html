@@ -108,8 +108,7 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .cs{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px}.cs::-webkit-scrollbar{display:none}.cs>div,.cs>button{flex:none;width:96px;text-align:left;align-self:flex-start}.cs .p{border-radius:14px;align-items:center;justify-content:center}.cs .p b{font-size:26px;padding:0}
 .cs strong{display:block;margin-top:7px;font-size:15px;line-height:1.2}.cs small{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:var(--soft);overflow-wrap:anywhere}
 dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}dt{flex:none;width:118px;color:var(--soft);font-size:15px}dd{flex:1;margin:0;overflow-wrap:anywhere}.win{font-size:19px;font-weight:800}
-#rg{width:100%;height:44px;accent-color:var(--hot)}#where4 #pos{font-size:19px;font-weight:700;color:var(--ink);margin:0}.er .pg{display:block;height:5px;margin:8px 0 0;background:var(--card)}.er .pg i{background:var(--hot)}
-#when,#where4{flex:1 1 100%;padding:4px 16px 16px;border-radius:18px;background:var(--card)}#when h3,#where4 h3{margin-top:12px}#when .alt,#where4 .alt{background:var(--bg)}
+#when{flex:1 1 100%;padding:4px 16px 16px;border-radius:18px;background:var(--card)}#when h3{margin-top:12px}#when .alt{background:var(--bg)}
 .sz{border-bottom:1px solid var(--line)}.sz summary{display:flex;align-items:center;min-height:50px;font-weight:700;cursor:pointer;list-style:none}.sz summary::-webkit-details-marker{display:none}.sz summary span{margin:0 12px 0 auto;font-size:15px;font-weight:500;color:var(--soft)}.sz summary::after{content:"";width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:6px}.sz[open] summary::after{transform:rotate(225deg)}.sz .ep:last-child{border:0}
 .rt{display:flex;gap:16px;align-items:center}.rt .p{flex:none;width:84px;border-radius:12px}.rt h2{font-size:24px;padding-right:0}.rt div{padding-right:44px}
 .seg{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--card)}.seg button{flex:1;min-height:44px;border-radius:22px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -170,7 +169,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "4.2";
+const DAY = 864e5, APP = "onde-passa", VER = "4.3";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -189,7 +188,7 @@ const noEps = () => ({ at: "", b: {}, m: {} });
 let eps = load("eps", noEps());       // episódios vistos: m = id -> [[temporada, episódio, momento]]; b = listas já baixadas; at = até quando
 let news = load("news", []);          // {id, s, at}: título da lista que entrou em um serviço
 let nope = load("nope", {});          // "não tenho interesse": { "movie:1": { t, y, at, on } }; on 0 = desfeito
-let prog = load("prog", {});          // "em progresso": { "movie:1": { film, tid, id, t, y, img, min, pct, s, e, at, on } }; pct null = não sabe onde parou
+let prog = load("prog", {});          // "em progresso": { "movie:1": { film, tid, id, t, y, img, s, e, at, on } }
 let asked = load("asked", "");        // último dia em que "Viu algo ontem?" foi respondido
 let off = load("off", []);            // serviços desligados
 let lastSync = load("last", 0);
@@ -565,20 +564,19 @@ function screens() {
 /* ---------- em progresso: o que ficou pela metade. Junta o que a pessoa marcou aqui (sem prazo, na conta) com as pausas do Simkl
    (gravadas por players como o Nuvio; no plano grátis, ele apaga em 7 dias). Só lê as pausas, nunca grava. */
 let pinfo = load("pinfo", {}); const pbusy = new Set(); // dados do TMDB para títulos fora da lista
-const dur = m => m > 59 ? Math.floor(m / 60) + "h" + (m % 60 ? " " + m % 60 + "min" : "") : m + " min";
 const pkey = (film, tid, id) => tid ? key(film, tid) : "s:" + id, pkeyOf = i => pkey(i.film, i.tmdb || info[i.id]?.tid, i.id);
 function readPlays(l) {
   const o = {};
   for (const x of l || []) { const film = x.type === "movie", m = x.movie || x.show || x.anime, id = m?.ids?.simkl ?? m?.ids?.simkl_id; if (!id || !(x.progress >= 3)) continue;
     const own4 = byId(id), k = own4 ? pkeyOf(own4) : pkey(film, m.ids.tmdb, id), at = Date.parse(x.paused_at) || 0; if (o[k]?.at > at) continue;
-    o[k] = { film, tid: m.ids.tmdb || "", id, t: m.title, y: m.year || 0, pct: Math.round(x.progress), ...(film ? {} : { s: x.episode?.season ?? 1, e: x.episode?.number }), at, on: 1, sk: 1 }; }
+    o[k] = { film, tid: m.ids.tmdb || "", id, t: m.title, y: m.year || 0, ...(film ? {} : { s: x.episode?.season ?? 1, e: x.episode?.number }), at, on: 1, sk: 1 }; }
   save("plays", o);
 }
 const itemOf = p => byId(p.id) || (p.tid && (have(p) || was(p))) || null;
 function halves(a) {
   const pl = load("plays", {}) || {}, out = [];
   for (const k of new Set([...Object.keys(pl), ...Object.keys(prog)])) {
-    const p = !pl[k] || prog[k]?.at >= pl[k].at ? prog[k] : { ...pl[k], min: prog[k]?.min, img: prog[k]?.img }; if (!p.on || (a && p.film !== (a === "film"))) continue;
+    const p = !pl[k] || prog[k]?.at >= pl[k].at ? prog[k] : { ...pl[k], img: prog[k]?.img }; if (!p.on || (a && p.film !== (a === "film"))) continue;
     const i = itemOf(p), n = i && num(i.next);
     if (i && (p.film ? Date.parse(i.last) > p.at : i.status === "completed" || caught(i) || (n && (n.s > p.s || (n.s === p.s && n.e > p.e))))) continue; // já visto
     out.push({ k, p, i });
@@ -587,34 +585,25 @@ function halves(a) {
 }
 function setProg(k, o, on = 1) { prog[k] = { ...prog[k], ...o, at: Date.now(), on }; save("prog", prog); push("prog"); }
 function endProg(k) { if (prog[k]?.on || (load("plays", {}) || {})[k]) setProg(k, {}, 0); }
-const pinf = x => (x.i && info[x.i.id]) || pinfo[x.k], pmin = x => pinf(x)?.min || x.p.min || 0;
-const stopped = x => x.p.pct == null ? "Começado" : pmin(x) ? `Parou em ${dur(Math.max(1, Math.round(pmin(x) * x.p.pct / 100)))} de ${dur(pmin(x))}` : `Parou em ${x.p.pct}%`;
+const pinf = x => (x.i && info[x.i.id]) || pinfo[x.k];
 async function fillHalf(l) { // título em português, cartaz e serviços do que não está na lista
   const todo = l.filter(x => !pinf(x) && (x.p.tid || x.i?.tmdb) && !pbusy.has(x.k)); if (!todo.length) return;
-  await Promise.all(todo.map(async x => { pbusy.add(x.k); try { const c = await facts(x.p.film, x.p.tid || x.i.tmdb); if (c) pinfo[x.k] = { t: c.t, img: c.img, on: c.on, min: c.min, g: c.g }; } catch { setTimeout(() => pbusy.delete(x.k), 3e5); } }));
+  await Promise.all(todo.map(async x => { pbusy.add(x.k); try { const c = await facts(x.p.film, x.p.tid || x.i.tmdb); if (c) pinfo[x.k] = { t: c.t, img: c.img, on: c.on, g: c.g }; } catch { setTimeout(() => pbusy.delete(x.k), 3e5); } }));
   save("pinfo", pinfo); if (view === "half") draw();
 }
 function drawHalf() {
   const l = demo ? [] : halves(area); fillHalf(l);
   $("list").innerHTML = l.map(x => { const { k, p, i } = x, c = pinf(x), t = c?.t || (i ? name(i) : p.t), img = c?.img || p.img, can = i && canMark(i) && (p.film || i.next && num(i.next).s === p.s && num(i.next).e === p.e);
-    return `<div class="er"><button data-half="${esc(k)}">${i ? poster(i, 185) : pic(t, img && "https://image.tmdb.org/t/p/w185" + img, p.tid || p.id)}<span><strong>${esc(t)}</strong><span class="en">${p.film ? esc([p.y || "", c?.g?.[0]].filter(Boolean).join(" · ")) : `<b>T${+p.s} E${+p.e}</b>`}</span><span class="ps">${place4({}, c)}</span><small>${esc(stopped(x))}, ${esc(day(local(new Date(p.at))))}</small>${p.pct == null ? "" : `<span class="pg"><i style="width:${Math.min(100, +p.pct)}%"></i></span>`}</span></button><div class="two">${can ? `<button class="ck" data-mark="${esc(i.id)}" aria-label="${seenLabel(i)} de ${esc(name(i))}">${CK}</button>` : ""}<button class="ck no" data-hoff="${esc(k)}" title="Tirar de Em progresso" aria-label="Tirar ${esc(t)} de Em progresso"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>`; }).join("")
-    || `<p class="empty">${demo ? "Conecte sua conta para ver o que ficou pela metade." : area === "film" ? "Nenhum filme pela metade. Abra a ficha de um filme e toque em Parei no meio." : "Nenhum episódio pela metade. Abra a ficha de uma série e toque em Parei no meio."}</p>`;
+    return `<div class="er"><button data-half="${esc(k)}">${i ? poster(i, 185) : pic(t, img && "https://image.tmdb.org/t/p/w185" + img, p.tid || p.id)}<span><strong>${esc(t)}</strong><span class="en">${p.film ? esc([p.y || "", c?.g?.[0]].filter(Boolean).join(" · ")) : `<b>T${+p.s} E${+p.e}</b>`}</span><span class="ps">${place4({}, c)}</span><small>Começado: ${esc(day(local(new Date(p.at))))}</small></span></button><div class="two">${can ? `<button class="ck" data-mark="${esc(i.id)}" aria-label="${seenLabel(i)} de ${esc(name(i))}">${CK}</button>` : ""}<button class="ck no" data-hoff="${esc(k)}" title="Tirar de Em progresso" aria-label="Tirar ${esc(t)} de Em progresso"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>`; }).join("")
+    || `<p class="empty">${demo ? "Conecte sua conta para ver o que ficou pela metade." : area === "film" ? "Nenhum filme pela metade. Abra a ficha de um filme e toque em Estou vendo." : "Nenhum episódio pela metade. Abra a ficha de uma série e toque em Estou vendo."}</p>`;
 }
 const halfOf = k => halves().find(x => x.k === k);
 function openHalf(k) { const x = halfOf(k); if (x) x.i ? detail(x.i) : preview({ film: x.p.film, tid: x.p.tid, t: pinfo[k]?.t || x.p.t, o: x.p.t, y: x.p.y, img: pinfo[k]?.img || x.p.img }); }
 function dropHalf(k) { const b = prog[k], x = halfOf(k); setProg(k, x ? x.p : {}, 0); draw(); toast("Retirado de Em progresso.", () => { setProg(k, x ? x.p : b || {}, 1); draw(); }); }
-/* Ficha: "Parei no meio" (filme ou próximo episódio) e "Estou vendo" (série ainda não começada) */
-const stopBtn = (k, label) => { const x = halfOf(k); return `<button class="btn alt" id="stop">${x ? esc(stopped(x)) + ". Mudar" : label}</button>`; };
-function bindStop(k, o) { // o: { film, tid, id, t, y, img, min, s, e }
-  const b = $("stop"); if (!b) return;
-  b.onclick = () => {
-    const x = halfOf(k), m = o.min || 0, top = m || 100, w = document.createElement("div"); w.id = "where4"; w.setAttribute("role", "group"); w.setAttribute("aria-label", "Onde você parou?");
-    w.innerHTML = `<h3>Onde você parou?</h3><p class="soft" id="pos" aria-live="polite"></p><input type="range" id="rg" min="1" max="${top - 1}" value="${Math.min(top - 1, Math.max(1, Math.round((x?.p.pct ?? 50) * top / 100)))}" aria-label="Ponto em que você parou"><div class="acts"><button class="btn" data-w="ok">Salvar</button><button class="btn alt" data-w="idk">Não lembro</button>${x ? `<button class="btn alt" data-w="off">Tirar de Em progresso</button>` : ""}<button class="btn alt" data-w="x">Cancelar</button></div>`;
-    b.replaceWith(w); const g = w.querySelector("input"), say = () => { const t = m ? `${dur(+g.value)} de ${dur(m)}` : g.value + "%"; w.querySelector("#pos").textContent = t; g.setAttribute("aria-valuetext", t); }; g.oninput = say; say(); w.scrollIntoView({ block: "nearest" });
-    w.onclick = e => { const d = e.target.dataset?.w; if (!d) return; if (d === "x") return w.replaceWith(b);
-      if (d === "off") { dlg.close(); return dropHalf(k); }
-      setProg(k, { s: undefined, e: undefined, ...o, pct: d === "idk" ? null : Math.round(+g.value * 100 / top) }); dlg.close(); toast("Guardado em Em progresso"); draw(); };
-  };
+/* Ficha: "Estou vendo", um toque, sem perguntar onde parou (pedido do usuário). Filme ou próximo episódio; série não começada usa startShow() */
+const stopBtn = (k, label) => `<button class="btn alt" id="stop">${halfOf(k) ? "Tirar de Em progresso" : label}</button>`;
+function bindStop(k, o) { // o: { film, tid, id, t, y, img, s, e }
+  if ($("stop")) $("stop").onclick = () => { dlg.close(); if (halfOf(k)) return dropHalf(k); setProg(k, o); toast("Guardado em Em progresso", () => { setProg(k, {}, 0); draw(); }); draw(); };
 }
 async function startShow(ids, k) { // série: passa para "Assistindo" no Simkl, sem marcar episódio
   await write("/sync/add-to-list", { shows: [{ to: "watching", ids }] }); if (nope[k]?.on) { nope[k] = { ...nope[k], on: 0, at: Date.now() }; save("nope", nope); push("nope"); }
@@ -1095,7 +1084,7 @@ function detail(i) {
   ${where(c, on(i), season(i))}${CAST}
   ${i.film || old ? "" : `<h3>Próximos episódios</h3><div id="eps"><p class="soft">Carregando…</p></div>`}
   ${!i.film && i.seen ? `<h3>Episódios vistos</h3><div id="seps"><button class="btn alt" id="showseen" style="width:100%">Ver ${i.seen > 1 ? "os " + i.seen + " episódios vistos" : "o episódio visto"}</button></div>` : ""}
-  <div class="acts">${canMark(i) && !i.film ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${canAll(i) ? ALL(i.film, !i.film && canMark(i), old || i.seen || i.last || i.rate) : ""}${demo || !canWrite() ? "" : i.film ? stopBtn(pkeyOf(i), "Parei no meio") : i.status === "watching" && num(i.next) ? stopBtn(pkeyOf(i), "Parei no meio do " + ep(i.next)) : i.status !== "completed" && !caught(i) ? `<button class="btn alt" id="begin">Estou vendo</button>` : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
+  <div class="acts">${canMark(i) && !i.film ? `<button class="btn" data-mark="${esc(i.id)}">${seenLabel(i)}</button>` : ""}${canAll(i) ? ALL(i.film, !i.film && canMark(i), old || i.seen || i.last || i.rate) : ""}${demo || !canWrite() ? "" : i.film ? stopBtn(pkeyOf(i), "Estou vendo") : i.status === "watching" && num(i.next) ? stopBtn(pkeyOf(i), "Estou vendo o " + ep(i.next)) : i.status !== "completed" && !caught(i) ? `<button class="btn alt" id="begin">Estou vendo</button>` : ""}${old || i.seen || i.last || i.rate ? `<button class="btn alt" id="grade">${i.rate ? "Sua nota: " + i.rate : "Dar nota"}</button>` : ""}
   ${demo ? "" : `${c.link ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(c.link)}">Abrir opções</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="https://simkl.com/${path}/${esc(i.id)}/${esc(i.slug || "")}">Ver no Simkl</a>`}${canDrop(i) ? `<button class="btn alt" id="drop">Tirar da lista</button>` : ""}${undoable(i) ? `<button class="btn alt" id="undo">${i.film ? "Desmarcar como visto" : "Desmarcar " + esc(ep(i.lw))}</button>` : ""}</div>${MORE}`);
   if (old && !demo && !info[i.id]) late(i);
   if ($("showseen")) $("showseen").onclick = () => fillSeen(i);
@@ -1107,7 +1096,7 @@ function detail(i) {
     if (!demo) return markAll({ at, film: i.film, list: i.type === "movies" ? "movies" : "shows", ids: { simkl: i.id }, title: i.title, year: i.year }, () => byId(i.id));
     items = items.filter(x => x !== i); return past[i.id] = { ...i, next: null, seen: i.total || i.seen, status: "completed", st: "completed", last: at || new Date().toISOString() };
   });
-  bindStop(pkeyOf(i), { film: i.film, tid: i.tmdb || c.tid || "", id: i.id, t: i.title, y: i.year, img: c.img || "", min: c.min || 0, ...(i.film ? {} : num(i.next) || {}) }); bindStart({ simkl: i.id }, pkeyOf(i));
+  bindStop(pkeyOf(i), { film: i.film, tid: i.tmdb || c.tid || "", id: i.id, t: i.title, y: i.year, img: c.img || "", ...(i.film ? {} : num(i.next) || {}) }); bindStart({ simkl: i.id }, pkeyOf(i));
   if ($("drop")) $("drop").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = "Confirmar: tirar da lista"; return; } b.disabled = true; if (await drop(i)) dlg.close(); else b.disabled = false; };
 }
 /* Marcar o título inteiro, esteja ou não na lista. Série: todos os episódios já lançados (o app não desfaz isso de uma vez, por isso o aviso). A pergunta da data serve de confirmação */
@@ -1145,10 +1134,10 @@ async function preview(r) { // título que ainda não está na lista
   if (!dlg.open || $("body").firstChild !== me) return;
   c ||= { on: [], tid: r.tid };
   open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${ORIG(r.o, "")}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
-  <div class="acts"><button class="btn" id="want">Quero ver</button>${ALL(r.film, true)}${!canWrite() ? "" : r.film ? stopBtn(key(true, r.tid), "Parei no meio") : `<button class="btn alt" id="begin">Estou vendo</button>`}<button class="btn alt" id="nope">${isNo(r) ? "Voltar a sugerir" : "Não tenho interesse"}</button></div>${MORE}`);
+  <div class="acts"><button class="btn" id="want">Quero ver</button>${ALL(r.film, true)}${!canWrite() ? "" : r.film ? stopBtn(key(true, r.tid), "Estou vendo") : `<button class="btn alt" id="begin">Estou vendo</button>`}<button class="btn alt" id="nope">${isNo(r) ? "Voltar a sugerir" : "Não tenho interesse"}</button></div>${MORE}`);
   fillMore({ film: r.film, tid: r.tid, name: r.t, open: () => preview(r) }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   bindAll(r.film, at => markAll({ at, film: r.film, list: r.film ? "movies" : "shows", ids: { tmdb: String(r.tid) }, title: r.o || r.t, year: r.y }, () => have(r) || was(r)));
-  bindStop(key(r.film, r.tid), { film: r.film, tid: r.tid, t: r.o || r.t, y: r.y, img: r.img || c.img || "", min: c.min || 0 }); bindStart({ tmdb: String(r.tid) }, key(r.film, r.tid));
+  bindStop(key(r.film, r.tid), { film: r.film, tid: r.tid, t: r.o || r.t, y: r.y, img: r.img || c.img || "" }); bindStart({ tmdb: String(r.tid) }, key(r.film, r.tid));
   if ($("nope")) $("nope").onclick = () => { dlg.close(); if (isNo(r)) { setNo(key(r.film, r.tid), r.t, r.y, 0); toast("Vai voltar a aparecer nas sugestões."); } else refuse(r); };
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
 }
