@@ -66,7 +66,7 @@ def handle(route):
             if x["ids"]=={"tmdb":"888"}: return j({"added":{"statuses":[{"response":{"status":"plantowatch"}}]},**nf},201)
             if not st["nf"]: st["act"]+=1; st.setdefault("whole",[]).append({"status":"completed","last_watched_at":x.get("watched_at","2026-12-03T12:00:00Z"),k[:-1]:{"title":x["title"],"year":x.get("year"),"ids":{"simkl":900+len(st["whole"]),**x["ids"]}}})
             return j({"added":{k:0 if st["nf"] else 1,"statuses":[] if st["nf"] else [{"response":{"status":"completed"}}]},**nf},201)
-        if p=="/sync/history": st["ep"]+=1; st["act"]+=1; st["last"]="2026-12-02T00:00:00Z"; return j({"added":{"movies":0,"episodes":1},**nf},201)
+        if p=="/sync/history": n=sum(len(z["episodes"]) for x in json.loads(body)["shows"] for z in x["seasons"]); st["ep"]+=n; st["act"]+=1; st["last"]="2026-12-02T00:00:00Z"; return j({"added":{"movies":0,"episodes":n},**nf},201)
         if p=="/sync/add-to-list":
             if not st["nf"]: st["added"]=True; st["act"]+=1
             return j({"added":{"movies":[]},**nf},201)
@@ -89,6 +89,7 @@ def handle(route):
         if p=="/3/trending/tv/week": return j({"results":[{"id":100,"name":"Série <i>A","first_air_date":"2022-01-01","poster_path":None,"genre_ids":[10764],"original_language":"en"},{"id":777,"genre_ids":[18],"original_language":"en","name":"Nova","original_name":"New Show","first_air_date":"2020-01-01","poster_path":None},{"id":888,"genre_ids":[10764,35],"original_language":"en","name":"Futura","first_air_date":"2030-01-01","poster_path":None}] if qs["page"]==["1"] else []})
         if p=="/3/movie/601": return j({"title":"Sucesso <b>","genres":[{"name":"Ação"}],"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/movie/5" and "watch/providers" in u.query.replace("%2F","/"): return j({"x":1},500) # uma falha não pode virar repetição sem fim
+        if p=="/3/tv/3009": return j({"name":"Parecida <b>","genres":[],"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if re.fullmatch("/3/tv/300[1-4]",p): return j({"genres":[{"id":35,"name":"Comédia"},{"id":10764,"name":"Reality"}],"original_language":"en"})
         if p=="/3/tv/100" and "append_to_response" not in qs and st.get("like"): return j({"genres":[{"id":18,"name":"Drama"}],"original_language":"en"})
         if p in("/3/tv/777","/3/tv/888"): return j({"name":"x","genres":[],"watch/providers":{"results":{}}})
@@ -98,7 +99,7 @@ def handle(route):
         if p.startswith("/3/search/tv"): return j({"results":[{"id":300}]})
         if p=="/3/tv/100/season/2/watch/providers": return j({"results":{"BR":pr("HBO Max","HBO Max Amazon Channel")}})
         E=lambda n,d,t="Nome <i>":{"episode_number":n,"name":t,"air_date":d}
-        if p=="/3/tv/100" and "aggregate_credits" in qs.get("append_to_response",[""])[0]: return j({"name":"A","original_name":"원제","number_of_seasons":3,"number_of_episodes":28,"status":"Returning Series","created_by":[{"name":"Cria"}],"networks":[{"name":"HBO"}],"aggregate_credits":{"cast":[{"name":"Pouco","roles":[{"character":"P"}],"total_episode_count":2,"order":0},{"name":"Muito","roles":[{"character":"M"}],"total_episode_count":20,"order":5}],"crew":[{"name":"Dirige","jobs":[{"job":"Director","episode_count":9}]}]},"content_ratings":{"results":[{"iso_3166_1":"BR","rating":"L"}]}})
+        if p=="/3/tv/100" and "aggregate_credits" in qs.get("append_to_response",[""])[0]: return j({"name":"A","original_name":"원제","number_of_seasons":3,"number_of_episodes":28,"status":"Returning Series","created_by":[{"name":"Cria"}],"networks":[{"name":"HBO"}],"recommendations":{"results":[{"id":777,"name":"Nova","original_name":"New Show","first_air_date":"2020-01-01"},{"id":3009,"name":"Parecida <b>","first_air_date":"2021-01-01"},{"id":100,"name":"A mesma","first_air_date":"2022-01-01"}]},"aggregate_credits":{"cast":[{"name":"Pouco","roles":[{"character":"P"}],"total_episode_count":2,"order":0},{"name":"Muito","roles":[{"character":"M"}],"total_episode_count":20,"order":5}],"crew":[{"name":"Dirige","jobs":[{"job":"Director","episode_count":9}]}]},"content_ratings":{"results":[{"iso_3166_1":"BR","rating":"L"}]}})
         if p=="/3/tv/100" and "season/2" in qs.get("append_to_response",[""])[0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
         if p=="/3/tv/510" and "season/3" in qs.get("append_to_response",[""])[0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
         if p=="/3/tv/100": return j({"last_episode_to_air":{"air_date":D(-7),"season_number":3,"episode_number":1},"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
@@ -215,6 +216,10 @@ with sync_playwright() as pw:
     pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.select_option("#tage","3"); t=pg.inner_text("#tl"); assert "Feito" not in t and "Cinema" in t and "2 títulos entre os 3 filmes" in pg.inner_text("#tn"), t; shot()
     pg.click("[data-area=tv]"); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); t=pg.inner_text("#tl"); assert "Futura" in t and "Nova" not in t and pg.input_value("#tage")=="3", t
     pg.reload(); pg.click("[data-v=trend]"); assert pg.input_value("#tage")=="3" and "Nova" not in pg.inner_text("#tl"); pg.select_option("#tage",""); assert "Nova" in pg.inner_text("#tl")
+    # se você gosta disso: onde passa, abre a sugestão, volta; o recusado some
+    pg.click("[data-tres='100']"); pg.wait_for_selector("#like button"); pg.locator("#like").scroll_into_view_if_needed(); pg.wait_for_function("document.getElementById('like').textContent.includes('Netflix')"); t=pg.inner_text("#like"); assert "Parecida <b>" in t and "Fora dos seus serviços" in t and "Assistindo" in t, t; shot()
+    pg.click("#like [data-n='1']"); pg.wait_for_selector("#prev"); assert "Parecida" in pg.inner_text("#body h2"); shot(); pg.click("#prev"); pg.wait_for_selector("#like button"); assert not pg.locator("#prev").count() and "Série" in pg.inner_text("#body h2")
+    pg.click("#like [data-n='0']"); pg.wait_for_selector("#nope"); pg.click("#nope"); toast("não vai mais"); pg.click("[data-tres='100']"); pg.wait_for_selector("#like button"); assert "Nova" not in pg.inner_text("#like") and not pg.locator("#prev").count(); pg.click("#close"); pg.evaluate("localStorage.removeItem('op.nope')"); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("[data-tno='777']")
     # não tenho interesse: esconde, desfaz, continua na busca por nome e volta por Ajustes; nada vai ao Simkl
     k=len([l for l in log if l[0]=="POST"]); pg.click("[data-tno='777']"); toast("Nova não vai mais aparecer"); assert "Nova" not in pg.inner_text("#tl"); shot(); pg.click("#toast button"); assert "Nova" in pg.inner_text("#tl")
     assert not pg.locator("[data-tno='100']").count(), "título da lista não tem o botão"; pg.click("[data-tres='777']"); pg.click("#nope"); toast("não vai mais"); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); assert "Nova" not in pg.inner_text("#tl")
@@ -283,6 +288,16 @@ with sync_playwright() as pw:
     assert val("ana","nope")["tv:888"]["on"]==1 and val("ana","nope")["movie:1"]["on"]==1 and stored("nope")["movie:1"]["t"]=="Outro", "dois aparelhos não se apagam"; pg.click("[data-v=watching]")
     st["only"]=None; p2.click("#cfg"); p2.screenshot(path=str(OUT/"conta.png")); p2.click("#leave"); p2.wait_for_selector("#enter"); assert p2.evaluate("Object.keys(localStorage).filter(k=>/keys|token|items|uid/.test(k)).length")==0 and val("ana","token"), "sair limpa o aparelho e mantém a conta"
     p2.evaluate("window.who='bia'"); p2.click("#enter"); p2.wait_for_selector("#k1"); assert p2.input_value("#k1")=="" and "Falta só" in p2.inner_text("#body"); p2.screenshot(path=str(OUT/"chaves.png")); c2.close()
+    # viu algo ontem?: some ao responder, vale para a conta toda, grava com a data de ontem e só pede nota no fim da temporada
+    pg.click("[data-area=tv]"); pg.click("[data-v=watching]"); pg.wait_for_selector("#ask .ak"); t=pg.inner_text("#ask"); assert "Show" in t or "Série" in t, t; assert pg.is_disabled("[data-ya=save]")
+    pg.click("[data-ya=none]"); toast("amanhã"); assert pg.is_hidden("#ask"); pg.click("#toast button"); pg.click("[data-v=ok]"); assert pg.is_hidden("#ask"); pg.click("[data-v=watching]")
+    e0=st["ep"]; k=len(posts("/sync/history")); pg.click("[data-yk='10']"); assert "Marcar 1 episódio" in pg.inner_text("#ask"); pg.click("[data-yn='10'][data-by='1']"); assert f"T2 E{e0} a E{e0+1}" in pg.inner_text("#ask"), pg.inner_text("#ask"); shot()
+    pg.click("[data-ya=save]"); toast("2 episódios marcados"); h=posts("/sync/history")[k:]; z=h[0]["shows"][0]; assert len(h)==1 and z["ids"]=={"simkl":10} and z["seasons"][0]["number"]==2 and [x["number"] for x in z["seasons"][0]["episodes"]]==[e0,e0+1], h
+    ontem=(datetime.now()-timedelta(hours=5)).date()-timedelta(days=1); assert all(datetime.fromisoformat(x["watched_at"].replace("Z","+00:00")).astimezone().date()==ontem for x in z["seasons"][0]["episodes"]), z
+    pg.wait_for_timeout(800); assert pg.is_hidden("#ask") and not pg.evaluate("document.getElementById('dlg').open") and val("ana","asked")==str(ontem+timedelta(days=1)); pg.reload(); pg.wait_for_selector("#list .er, #list .w"); pg.wait_for_timeout(800); assert pg.is_hidden("#ask")
+    docs["ana"]["asked"]["stringValue"]='""'; pg.evaluate("localStorage.removeItem('op.asked')"); pg.reload(); pg.wait_for_selector("#ask .ak"); pg.click("[data-yk='10']")
+    while " a E10" not in pg.inner_text("#ask") and "T2 E10" not in pg.inner_text("#ask"): pg.click("[data-yn='10'][data-by='1']")
+    pg.click("[data-ya=save]"); pg.wait_for_selector(".ns"); assert "Temporada 2 terminada" in pg.inner_text("#body"); pg.click("#later")
     pg.click("#cfg"); shot(); pg.click("#out"); pg.wait_for_timeout(300); assert val("ana","token") is None and val("ana","keys")["simkl"]=="cid"; assert pg.inner_text("#stat")=="Demonstração"
     assert pg.evaluate("document.documentElement.scrollWidth")==390
     # tema: acompanha o celular até a pessoa escolher, e a escolha continua ao reabrir

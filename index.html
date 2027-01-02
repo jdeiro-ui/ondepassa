@@ -103,7 +103,7 @@ dialog[open]{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{tr
 .d .pg{background:var(--card);margin:8px 0 0}.d .pg i{background:var(--hot)}
 .tr{gap:10px}.tr svg{width:20px;height:20px;fill:var(--hot)}.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.sc>*{display:block;min-width:0;padding:12px 6px;border-radius:14px;background:var(--card);color:var(--ink);text-align:center;text-decoration:none;font:inherit}.sc b{display:block;font-size:20px;line-height:1.25}.sc small{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--soft)}
 .ep{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.ep b{flex:none;min-width:58px}.ep span{flex:1;line-height:1.3;overflow-wrap:anywhere}.ep small{display:block;margin-top:2px;font-size:14px;color:var(--soft)}
-.cs{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px}.cs::-webkit-scrollbar{display:none}.cs>div{flex:none;width:96px}.cs .p{border-radius:14px;align-items:center;justify-content:center}.cs .p b{font-size:26px;padding:0}
+.cs{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px}.cs::-webkit-scrollbar{display:none}.cs>div,.cs>button{flex:none;width:96px;text-align:left;align-self:flex-start}.cs .p{border-radius:14px;align-items:center;justify-content:center}.cs .p b{font-size:26px;padding:0}
 .cs strong{display:block;margin-top:7px;font-size:15px;line-height:1.2}.cs small{display:block;margin-top:2px;font-size:14px;line-height:1.25;color:var(--soft);overflow-wrap:anywhere}
 dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}dt{flex:none;width:118px;color:var(--soft);font-size:15px}dd{flex:1;margin:0;overflow-wrap:anywhere}.win{font-size:19px;font-weight:800}
 #when{flex:1 1 100%;padding:4px 16px 16px;border-radius:18px;background:var(--card)}#when h3{margin-top:12px}#when .alt{background:var(--bg)}
@@ -114,6 +114,10 @@ dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid 
 label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
 .code{font:700 32px/1.2 ui-monospace,monospace;text-align:center;padding:14px;letter-spacing:2px}.err{color:var(--hot);font-weight:600}
 footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
+#ask h2{font-size:21px;margin-bottom:4px}.ak{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}.ak:first-of-type{border:0}.ak>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0;text-align:left}
+.ak i{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--soft);display:grid;place-items:center}.ak [aria-pressed=true] i{background:var(--hot);border-color:var(--hot);color:var(--hotink)}.ak i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ak strong,.ak small{display:block}.ak small{color:var(--soft);font-size:15px;margin-top:2px}.ak .ck{background:var(--bg);font-size:22px;padding:0}.ak .ck:disabled,#ask .btn:disabled{opacity:.45}
+#prev{display:block;max-width:calc(100% - 56px);margin-bottom:8px}
 .lk{min-height:44px;text-align:left;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #toast button{margin-left:10px;min-height:44px;padding:0 8px;color:#ff9da3;font-weight:800}.two{display:grid;gap:8px}.ck.no{color:var(--soft);background:none}
 #toast{position:fixed;bottom:88px;left:16px;right:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#15151a;color:#fff;border:1px solid #fff3;padding:12px 18px;border-radius:16px;z-index:9;font-weight:600}
@@ -131,6 +135,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
     <div class="note" id="demo" hidden><p id="demot"></p><div class="acts"><button class="btn" data-login id="enter">Entrar com Google</button><button class="btn alt" id="go">Usar sem conta Google</button></div></div>
     <div class="note" id="tip" hidden><p><strong>Não digite as chaves de novo.</strong> Entre com Google para guardar sua conexão e usar o app em outros aparelhos.</p><div class="acts"><button class="btn" data-login>Entrar com Google</button><button class="btn alt" id="notip">Agora não</button></div></div>
     <button class="find" id="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5"/></svg>Buscar ou adicionar títulos</button>
+    <section class="note" id="ask" aria-labelledby="askt" hidden></section>
     <div id="newsrow"></div>
     <div class="tabs" id="tabs"></div>
     <div class="chips" id="kinds"></div>
@@ -161,7 +166,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.8";
+const DAY = 864e5, APP = "onde-passa", VER = "3.9";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -180,6 +185,7 @@ const noEps = () => ({ at: "", b: {}, m: {} });
 let eps = load("eps", noEps());       // episódios vistos: m = id -> [[temporada, episódio, momento]]; b = listas já baixadas; at = até quando
 let news = load("news", []);          // {id, s, at}: título da lista que entrou em um serviço
 let nope = load("nope", {});          // "não tenho interesse": { "movie:1": { t, y, at, on } }; on 0 = desfeito
+let asked = load("asked", "");        // último dia em que "Viu algo ontem?" foi respondido
 let off = load("off", []);            // serviços desligados
 let lastSync = load("last", 0);
 let area = history.state?.area || "tv", view = area === "film" ? "can" : "watching", kind = "", term = "";
@@ -191,7 +197,7 @@ let toRate = []; const own = new Set(); // vistos à espera de nota; marcados pe
 const FB = { apiKey: "AIzaSyDSUCmu0vnMT0OzQwdk3MDlBV5InF8eiYY", authDomain: "ondepassa-adc89.firebaseapp.com", projectId: "ondepassa-adc89" };
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1/", DOC = `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/users/`;
 let user = null, fb = null, dirty = load("dirty", []), flushing = Promise.resolve(), known; // dirty: campos ainda não enviados
-const ready = new Promise(r => known = r), mine = f => ({ keys, token, off, nope })[f];
+const ready = new Promise(r => known = r), mine = f => ({ keys, token, off, nope, asked })[f];
 const mix = (a, b) => { const o = { ...a }; for (const k in b || {}) if (!o[k] || b[k].at > o[k].at) o[k] = b[k]; return o; }; // vale a escolha mais recente de cada título
 async function cloud(fields) { // sem argumento lê; com { campo: texto } grava só esses campos
   const r = await fetch(DOC + user.uid + (fields ? "?" + Object.keys(fields).map(f => "updateMask.fieldPaths=" + f).join("&") : ""), { method: fields ? "PATCH" : "GET",
@@ -213,7 +219,7 @@ function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.
 const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps", "trend", "taste"];
 async function adopt(u) { // junta o que está neste navegador com o que está na conta
   const was = load("uid", "");
-  if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "nope", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; dirty = []; startDemo(); }
+  if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "nope", "asked", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; asked = ""; dirty = []; startDemo(); }
   user = u; await flush();
   const c = await cloud(), first = load("uid", "") !== u.uid; save("uid", u.uid);
   if (first && !c.keys?.simkl) { push("keys", "token", "off", "nope"); return; }          // conta nova: sobe o que já existe aqui
@@ -221,7 +227,7 @@ async function adopt(u) { // junta o que está neste navegador com o que está n
   if (first && token?.refresh !== c.token?.refresh) { snap = null; items = []; }  // pode ser outra conta do Simkl
   keys = c.keys || keys; off = c.off || []; token = c.token || null;
   save("nope", nope = mix(nope, c.nope)); if (Object.keys(nope).some(k => nope[k].at !== c.nope?.[k]?.at)) push("nope");
-  save("keys", keys); save("off", off); save("token", token);
+  save("keys", keys); save("off", off); save("token", token); if ((c.asked || "") > asked) save("asked", asked = c.asked);
   if (token && demo) { demo = false; items = []; info = {}; snap = null; past = {}; eps = noEps(); news = []; lastSync = 0; }
   else if (!token && !demo) { wipe(LISTA); startDemo(); }
 }
@@ -252,7 +258,7 @@ async function login() {
 }
 async function logout() { // sai só deste navegador; a conta continua guardada
   await flush().catch(() => {}); await fb?.m.signOut(fb.auth).catch(() => {}); user = null;
-  wipe([...LISTA, "keys", "off", "nope", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; dirty = []; startDemo(); dlg.close();
+  wipe([...LISTA, "keys", "off", "nope", "asked", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; asked = ""; dirty = []; startDemo(); dlg.close();
 }
 
 /* ---------- Simkl ---------- */
@@ -521,6 +527,7 @@ function draw() {
   for (const k of ["find", "newsrow", "tabs"]) $(k).hidden = area === "seen"; $("seen").hidden = !hist(); $("hq").placeholder = view === "done" ? "Buscar nos filmes que já vi" : "Buscar no que já vi"; $("hq").setAttribute("aria-label", $("hq").placeholder);
   if ($("tabs").dataset.a !== area) { $("tabs").dataset.a = area; $("tabs").innerHTML = TABS[area].map(([v, n]) => `<button data-v="${v}">${n}</button>`).join(""); }
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === view);
+  drawAsk();
   const nw = freshNews(), x = $("newsrow").querySelector(".scr")?.scrollLeft || 0;
   $("newsrow").innerHTML = lay === "ep" ? (nw.length ? `<button class="sec mini" data-go="news">Novidades<i>${nw.slice(0, 3).map(n => poster(n.i, 92)).join("")}</i><span>Ver ${nw.length}</span></button>` : "") : nw.length ? `<button class="sec" data-go="news">Novidades<span>Ver todas</span></button><div class="scr">${nw.slice(0, 12).map(n => `<button class="nw" data-id="${esc(n.i.id)}">${poster(n.i, 185)}<span>${esc(n.s[0])}</span></button>`).join("")}</div>`
     : items.length ? `<h2 class="sec">Novidades</h2><p class="hint">Quando um título da sua lista entrar em um streaming, ele aparece aqui.</p>` : "";
@@ -882,14 +889,14 @@ const full = d => new Date(d + "T12:00").toLocaleDateString("pt-BR", { day: "num
 const money = n => "US$ " + new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 async function credits(x) {
   const k = [x.id || x.tid, !!x.film].join("|"); if (moreSaved.has(k)) return moreSaved.get(k);
-  const id = x.tid || await findId(x), d = id && await tmdb((x.film ? "/movie/" : "/tv/") + id, { append_to_response: x.film ? "credits,release_dates" : "aggregate_credits,content_ratings" }); if (!d) return null;
+  const id = x.tid || await findId(x), d = id && await tmdb((x.film ? "/movie/" : "/tv/") + id, { append_to_response: x.film ? "credits,release_dates,recommendations" : "aggregate_credits,content_ratings,recommendations" }); if (!d) return null;
   const c = (x.film ? d.credits : d.aggregate_credits) || {}, crew = c.crew || [], uniq = l => [...new Set(l.filter(Boolean))].slice(0, 3);
   const by = (...jobs) => uniq(x.film ? crew.filter(p => jobs.includes(p.job)).map(p => p.name)
     : crew.map(p => ({ n: p.name, e: (p.jobs || []).filter(j => jobs.includes(j.job)).reduce((a, j) => a + j.episode_count, 0) })).filter(p => p.e).sort((a, b) => b.e - a.e).map(p => p.n));
   const br = l => (l || []).find(z => z.iso_3166_1 === "BR"), age = x.film ? br(d.release_dates?.results)?.release_dates.map(z => z.certification).find(Boolean) : br(d.content_ratings?.results)?.rating;
   const made = uniq((d.created_by || []).map(p => p.name)), dir = by("Director"), pais = (d.origin_country?.length ? d.origin_country : (d.production_countries || []).map(z => z.iso_3166_1)).map(z => nameOf(CC, z));
   const ST = { Released: "", "Post Production": "Em pós-produção", "In Production": "Em produção", Planned: "Planejado", Rumored: "Apenas rumor", Canceled: x.film ? "Cancelado" : "Cancelada", Ended: "Encerrada", "Returning Series": "Em andamento", Pilot: "Piloto" };
-  const o = { orig: d.original_title || d.original_name || "", lead: !x.film && made.length ? ["Criação", made] : ["Direção", dir],
+  const o = { like: pick((d.recommendations?.results || []).map(z => ({ ...z, media_type: x.film ? "movie" : "tv" }))), orig: d.original_title || d.original_name || "", lead: !x.film && made.length ? ["Criação", made] : ["Direção", dir],
     cast: [...(c.cast || [])].sort((a, b) => x.film ? a.order - b.order : b.total_episode_count - a.total_episode_count || a.order - b.order).slice(0, 15).map(p => ({ n: p.name, c: p.character || p.roles?.[0]?.character || "", p: p.profile_path })),
     f: [["Classificação", age && (/^L/i.test(age) ? "Livre" : /^\d+$/.test(age) ? age + " anos" : age)], ["Roteiro", x.film && by("Screenplay", "Writer", "Story").join(", ")], ["Direção", !x.film && made.length && dir.join(", ")], ["Trilha sonora", by("Original Music Composer").join(", ")],
       ["Estreia", (d.release_date || d.first_air_date) && full(d.release_date || d.first_air_date)], ["Duração", x.film && d.runtime && (d.runtime > 59 ? Math.floor(d.runtime / 60) + "h" + (d.runtime % 60 ? " " + d.runtime % 60 + "min" : "") : d.runtime + " min")],
@@ -910,9 +917,21 @@ function prizes(t) { // "Won 2 Oscars. 24 wins & 62 nominations total"
 // Sempre visível sob o título; se estiver em outro alfabeto, acrescenta o nome internacional do Simkl
 const origLine = (o, t) => `Título original: ${esc(o)}${o && t && !/\p{Script=Latin}/u.test(o) && /\p{Script=Latin}/u.test(t) ? ` (${esc(t)})` : ""}`;
 const ORIG = (o, t) => `<p class="soft" id="orig">${o ? origLine(o, t) : "Título original: …"}</p>`;
-const CAST = `<div id="cast"></div>`, MORE = `<div id="aw"></div><div id="tech"></div>`;
-async function fillMore(x) {
+const CAST = `<div id="cast"></div>`, MORE = `<div id="like"></div><div id="aw"></div><div id="tech"></div>`;
+/* Se você gosta disso: recomendações do TMDB, sem o que foi recusado; "onde passa" só é consultado quando a fileira aparece */
+let trail = []; const likeOn = new Map();
+function fillLike(x, list) {
+  const box = $("like"), l = list.filter(r => !isNo(r)).slice(0, 12); if (!box || !l.length) return;
+  const sub = r => { const i = have(r), w = !i && was(r), c = i ? info[i.id] : likeOn.get(key(r.film, r.tid)), s = (c?.on || []).find(o => !off.includes(o.n))?.n; return [i || w ? LISTS[(i || w).status || w.st] : r.y, s || (c ? "Fora dos seus serviços" : "")].filter(Boolean).join("<br>"); };
+  box.innerHTML = `<h3>Se você gosta disso, veja também</h3><div class="cs" tabindex="0" role="group" aria-label="Títulos parecidos">${l.map((r, n) => `<button data-n="${n}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<strong>${esc(r.t)}</strong><small>${sub(r)}</small></button>`).join("")}</div>`;
+  const row = box.querySelector(".cs"); row.onclick = e => { const b = e.target.closest("button"); if (!b) return; trail.push(x); preview(l[+b.dataset.n]); };
+  new IntersectionObserver(async (es, me) => { if (!es.some(e => e.isIntersecting)) return; me.disconnect(); const todo = [...l.entries()];
+    await Promise.all([1, 2, 3, 4].map(async () => { for (let z; z = todo.shift();) { const [n, r] = z, k = key(r.film, r.tid); if (!box.isConnected) return; if (have(r) || likeOn.has(k)) continue;
+      try { likeOn.set(k, { on: (await facts(r.film, r.tid))?.on || [] }); } catch { continue; } row.children[n].querySelector("small").innerHTML = sub(r); } })); }, { root: dlg, rootMargin: "300px" }).observe(row);
+}
+async function fillMore(x) { // x também leva { name, open }, para voltar à ficha anterior
   const c = $("cast"), t = $("tech"), a = $("aw"); if (!c) return;
+  if (trail.length) { const p = trail.at(-1), b = document.createElement("button"); b.className = "lk"; b.id = "prev"; b.textContent = "‹ Voltar para " + p.name; b.onclick = () => { trail.pop(); p.open(); }; $("body").prepend(b); }
   const prize = async () => {
     const v = demo ? { aw: "Won 2 Oscars. 24 wins & 62 nominations total" } : await scores(x).catch(() => ({})), l = prizes(v.aw); if (!a.isConnected || (!l.length && !v.tt)) return;
     a.innerHTML = `<h3>Premiações</h3>${l.map(z => z.big ? `<p class="win">${esc(z.t)}</p>` : `<p>${esc(z.t)}</p>`).join("") || `<p class="soft">${keys.omdb ? (v.rtErr ? "Não consegui consultar agora." : "Nenhuma premiação registrada.") : "Para ver aqui, ative a chave do OMDb em Ajustes."}</p>`}${v.tt ? `<div class="acts" style="margin-top:10px"><a class="btn alt" target="_blank" rel="noopener" href="https://www.imdb.com/title/${esc(v.tt)}/awards/">Ver todas no IMDb</a></div>` : ""}`;
@@ -922,6 +941,7 @@ async function fillMore(x) {
   if (!c.isConnected) return;
   const g = $("orig"); if (o?.orig) g.innerHTML = origLine(o.orig, x.title); else if (/…$/.test(g.textContent)) { if (x.title) g.textContent = (demo ? "Título original: " : "Título no Simkl: ") + x.title; else g.remove(); }
   if (!o) return;
+  fillLike(x, o.like || []);
   c.innerHTML = (o.lead[1].length ? `<p><strong>${o.lead[0]}:</strong> ${esc(o.lead[1].join(", "))}</p>` : "") + (o.cast.length ? `<h3>Elenco principal</h3><div class="cs" tabindex="0" role="group" aria-label="Elenco principal">${o.cast.map((p, n) => `<div>${pic(p.n.split(" ").map(z => z[0]).slice(0, 2).join(""), p.p && "https://image.tmdb.org/t/p/w185" + p.p, n)}<strong>${esc(p.n)}</strong><small>${esc(p.c)}</small></div>`).join("")}</div>` : "");
   t.innerHTML = o.f.length ? `<h3>Ficha técnica</h3><dl>${o.f.map(([n, v]) => `<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : "";
 }
@@ -989,7 +1009,7 @@ function detail(i) {
   if (old && !demo && !info[i.id]) late(i);
   if ($("showseen")) $("showseen").onclick = () => fillSeen(i);
   if ($("undo")) $("undo").onclick = async e => { const b = e.target; if (!b.ok) { b.ok = 1; b.textContent = i.film ? "Confirmar: tirar do histórico" : "Confirmar: não vi " + ep(i.lw); return; } b.disabled = true; if (await undo(i)) dlg.close(); else b.disabled = false; };
-  fillMore({ ...i, tid: c.tid }); fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
+  fillMore({ ...i, tid: c.tid, name: name(i), open: () => detail(byId(i.id) || i) }); fillScores(i, i.title); fillTrailer({ ...i, tid: c.tid }, i.title, i.year);
   if ($("eps")) fillEps(i);
   if ($("grade")) $("grade").onclick = () => grade(i, "Sua nota");
   bindAll(i.film, async at => {
@@ -1033,7 +1053,7 @@ async function preview(r) { // título que ainda não está na lista
   c ||= { on: [], tid: r.tid };
   open(`${hero(r.img && "https://image.tmdb.org/t/p/w780" + r.img, r.t, facts2(r.y, r.film, c))}${ORIG(r.o, "")}${SC}${r.film ? TR : ""}${where(c, c.on.filter(o => !off.includes(o.n)), 0)}${CAST}
   <div class="acts"><button class="btn" id="want">Quero ver</button>${ALL(r.film, true)}<button class="btn alt" id="nope">${isNo(r) ? "Voltar a sugerir" : "Não tenho interesse"}</button></div>${MORE}`);
-  fillMore({ film: r.film, tid: r.tid }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
+  fillMore({ film: r.film, tid: r.tid, name: r.t, open: () => preview(r) }); fillScores({ film: r.film, tid: r.tid }, r.t); fillTrailer({ film: r.film, tid: r.tid }, r.t, r.y);
   bindAll(r.film, at => markAll({ at, film: r.film, list: r.film ? "movies" : "shows", ids: { tmdb: String(r.tid) }, title: r.o || r.t, year: r.y }, () => have(r) || was(r)));
   if ($("nope")) $("nope").onclick = () => { dlg.close(); if (isNo(r)) { setNo(key(r.film, r.tid), r.t, r.y, 0); toast("Vai voltar a aparecer nas sugestões."); } else refuse(r); };
   if ($("want")) $("want").onclick = async e => { e.target.disabled = true; await want(r); dlg.close(); };
@@ -1072,6 +1092,40 @@ function grade(i, what) { // a nota do Simkl vale para o título inteiro
     i.rate = g; const now = byId(i.id); if (now) now.rate = g;
     if (!demo) { save("items", items); save("past", past); } if (b.isConnected) dlg.close(); toast(demo ? "Nota salva (só na demonstração)" : `Nota ${g} salva no Simkl`); draw();
   };
+}
+/* ---------- viu algo ontem? uma vez por dia, para séries em andamento; o dia vira às 5h, para quem vê de madrugada ---------- */
+let picks = new Map(), askMax = 4, asking = false; // id: quantos episódios seguidos
+const today5 = () => { const d = new Date(Date.now() - 5 * 36e5); d.setHours(0, 0, 0, 0); return d; };
+function seenable(i) { // episódios que já tinham saído ontem, a partir do próximo por ver
+  const n = num(i.next), t = +today5(), up = info[i.id]?.up; return !n ? [] : up?.length ? ready4(i).filter(e => e[2] < t) : [[n.s, n.e, 0]];
+}
+const askList = () => items.filter(i => i.status === "watching" && !i.film && seenable(i).length).map(i => ({ i, l: seenable(i), w: Math.max(Date.parse(i.last) || 0, ...seenable(i).map(e => e[2])) })).sort((a, b) => b.w - a.w);
+const span4 = l => { const [a, z] = [l[0], l.at(-1)]; return `T${a[0]} E${a[1]}` + (l.length < 2 ? "" : ` a ${z[0] === a[0] ? "" : "T" + z[0] + " "}E${z[1]}`); };
+function drawAsk() {
+  const key5 = local(today5()), l = demo || !canWrite() || !snap || asked === key5 || area !== "tv" || view !== "watching" ? [] : askList(), box = $("ask");
+  box.hidden = !l.length; if (!l.length) { box.innerHTML = ""; return; }
+  const total = l.reduce((a, x) => a + Math.min(picks.get(String(x.i.id)) || 0, x.l.length), 0);
+  box.innerHTML = `<h2 id="askt">Viu algo ontem?</h2>${l.slice(0, askMax).map(({ i, l }) => { const n = Math.min(picks.get(String(i.id)) || 0, l.length), s = on(i)[0]?.n;
+    return `<div class="ak"><button data-yk="${esc(i.id)}" aria-pressed="${!!n}"><i>${n ? CK : ""}</i><span><strong>${esc(name(i))}</strong><small>${esc(span4(l.slice(0, n || 1)) + (s ? ", " + s : ""))}</small></span></button>${n && l.length > 1 ? `<button class="ck" data-yn="${esc(i.id)}" data-by="-1" aria-label="Um episódio a menos de ${esc(name(i))}">−</button><button class="ck" data-yn="${esc(i.id)}" data-by="1" ${n >= l.length ? "disabled" : ""} aria-label="Mais um episódio de ${esc(name(i))}">+</button>` : ""}</div>`; }).join("")}
+    ${l.length > askMax ? `<button class="lk" data-ya="more">Mostrar outras séries</button>` : ""}
+    <div class="acts"><button class="btn" data-ya="save" ${total && !asking ? "" : "disabled"}>${asking ? "Salvando…" : total ? `Marcar ${total} ${total > 1 ? "episódios" : "episódio"}` : "Marcar"}</button><button class="btn alt" data-ya="none" ${asking ? "disabled" : ""}>Nada ontem</button></div>`;
+}
+function answered(v) { save("asked", asked = v); push("asked"); picks.clear(); askMax = 4; draw(); }
+async function saveAsk() {
+  const t = today5(); t.setDate(t.getDate() - 1); t.setHours(20); const day5 = local(today5());
+  const l = askList().map(({ i, l }) => ({ i, l: l.slice(0, picks.get(String(i.id)) || 0) })).filter(x => x.l.length), want = l.reduce((a, x) => a + x.l.length, 0); if (!want || asking) return;
+  asking = true; drawAsk(); let got = 0;
+  try {
+    const d = await simkl("/sync/history", {}, { shows: l.map(({ i, l }) => ({ ids: { simkl: i.id }, seasons: [...new Set(l.map(e => e[0]))].map(s => ({ number: s, episodes: l.filter(e => e[0] === s).map(e => ({ number: e[1], watched_at: new Date(+t + l.indexOf(e) * 6e4).toISOString() })) })) })) });
+    got = d.added?.episodes || 0; if (!got) throw Error("O Simkl não reconheceu os episódios. Marque pela lista.");
+  } catch (e) { asking = false; drawAsk(); return toast(e instanceof TypeError ? "Sem conexão. Nada foi salvo." : e.message); }
+  // nota só ao terminar a temporada
+  const ends = l.filter(({ i, l }) => { const z = l.at(-1), up = info[i.id]?.up; return up?.length && !up.some(e => e[0] === z[0] && e[1] > z[1]); });
+  for (const { i } of l) own.add(i.id);
+  asking = false; answered(day5); await pull().catch(() => {}); for (const { i } of l) own.delete(i.id);
+  toast(got < want ? `${got} de ${want} episódios marcados. Confira a lista.` : got > 1 ? `${got} episódios marcados como vistos ontem` : "Episódio marcado como visto ontem");
+  for (const { i, l: w } of ends) toRate = [...toRate.filter(x => x.i.id !== i.id), { i: byId(i.id) || i, what: `Temporada ${w.at(-1)[0]} terminada` }];
+  draw(); reread(); askNext();
 }
 function askNext() { if (!dlg.open && toRate.length) { const { i, what } = toRate.pop(); grade(i, what); } }
 let tt; function toast(s, undo) { const t = $("toast"); if (dlg.open) dlg.append(t); else document.body.append(t); t.textContent = s; t.hidden = false;
@@ -1169,6 +1223,11 @@ document.addEventListener("click", e => {
   else if (d.area) setArea(d.area);
   else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
   else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
+  else if (d.yk) { picks.get(d.yk) ? picks.delete(d.yk) : picks.set(d.yk, 1); drawAsk(); }
+  else if (d.yn) { const n = (picks.get(d.yn) || 0) + +d.by; n > 0 ? picks.set(d.yn, n) : picks.delete(d.yn); drawAsk(); }
+  else if (d.ya === "more") { askMax += 6; drawAsk(); }
+  else if (d.ya === "save") saveAsk();
+  else if (d.ya === "none") { const was = asked; answered(local(today5())); toast("Certo. Pergunto de novo amanhã.", () => answered(was)); }
   else if (d.tsim) { simOn = !simOn; draw(); }
   else if (d.tyes) { const r = trendAt(d.tyes); if (r) { setNo(key(r.film, r.tid), r.t, r.y, 0); toast(`${r.t} voltou ao Em alta.`); } }
   else if (d.tno) { const r = trendAt(d.tno); if (r) refuse(r); }
@@ -1187,7 +1246,7 @@ $("notip").onclick = () => { save("notip", true); draw(); };
 $("theme").onclick = () => setTheme(isDark() ? "light" : "dark");
 $("sync").onclick = () => sync(); $("cfg").onclick = $("go").onclick = settings; $("close").onclick = () => dlg.close();
 dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
-dlg.onclose = () => { pairing++; document.body.append($("toast")); askNext(); };
+dlg.onclose = () => { pairing++; trail = []; document.body.append($("toast")); askNext(); };
 let dated = false; // uma vez por abertura, completa as datas que faltam
 const wake = () => { if (demo || document.hidden) return; const d = !snap || (!dated && items.some(undated)); if (d || Date.now() - lastSync > 18e5) { dated = true; sync(); } };
 document.addEventListener("visibilitychange", wake);

@@ -25,10 +25,12 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Ficha: lista os próximos episódios, carregados ao abrir. Séries vêm do TMDB (`season/N`); animes, de `/anime/episodes/{id}` do Simkl, porque a numeração do TMDB difere.
 - Título original sempre aparece sob o nome na ficha (`#orig`), mesmo quando é igual; em outro alfabeto, com o nome do Simkl entre parênteses.
 - Elenco, direção/criação e ficha técnica: TMDB, ao abrir a ficha. Premiações: campo `Awards` do OMDb, traduzido por `prizes()`; formato desconhecido aparece no original.
+- Se você gosta disso (`fillLike`): `recommendations` do TMDB, sem os recusados (`nope`); serviços consultados só quando a fileira aparece. `trail` guarda o caminho para voltar à ficha anterior.
 - Notas na ficha: Simkl e IMDb (MyAnimeList quando falta IMDb) vêm do detalhe do Simkl (`ratings`). Rotten Tomatoes vem do OMDb, com chave opcional (`keys.omdb`); muitas séries não têm essa nota lá.
 - Novidades: só títulos da lista do usuário. O app compara a consulta atual ao TMDB com a anterior do mesmo título; a data é a do dia em que o app percebeu. A primeira consulta nunca gera novidade.
 - Busca: procura na lista e no TMDB; o + grava em "Quero ver" no Simkl.
 - Marcar como visto: toda ficha tem "Já vi" (`bindAll`/`markAll`), mesmo fora da lista. Série inteira usa `/sync/history` com `status: completed` e sem episódios: marca os já lançados; em andamento, o Simkl deixa como `watching`. A pergunta "Quando você viu?" serve de confirmação; "Há mais tempo" grava `1970-01-01T00:00:01Z`, a marca oficial do Simkl para data desconhecida (mostrar "há muito tempo", nunca 1970). Depois vem a nota.
+- Viu algo ontem? (`drawAsk`): uma vez por dia (vira às 5h), em Séries > Para ver; até vários episódios seguidos por série, gravados em um só `/sync/history` com `watched_at` de ontem às 20h. Só episódios que já tinham saído. Nota só ao terminar a temporada. `asked` também fica na conta, para não repetir em outro aparelho.
 - Nota: pedida depois de cada "Já vi" e, ao sincronizar, para o que foi visto fora do app nos últimos 7 dias.
 - As telas usam `history` para o botão voltar do Android funcionar.
 
@@ -59,7 +61,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 
 ## Conta Google (Firebase, projeto ondepassa-adc89)
 - Login opcional por popup (redirect não funciona com domínio diferente do authDomain). Só o SDK de Auth é carregado; o Firestore é usado por REST.
-- `users/{uid}` guarda `keys`, `token`, `off` e `nope` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
+- `users/{uid}` guarda `keys`, `token`, `off`, `nope` e `asked` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
 - Mudou um desses três campos? Chamar `push("campo")`. Sem rede, ele fica em `dirty` e sobe depois.
 - Antes de renovar o token do Simkl, `refresh()` relê a conta: outro aparelho pode já ter renovado.
 - "Sair deste aparelho" limpa só o navegador; "Desconectar do Simkl" vale para todos os aparelhos.
