@@ -86,9 +86,11 @@ def handle(route):
         if p=="/3/configuration": return j({})
         if p=="/3/find/tt1": return j({"movie_results":[{"id":200}]})
         if p=="/3/trending/movie/week": return j({"results":[R(601,"Sucesso <b>",2026),R(5,"Feito",2001)] if qs["page"]==["1"] else [R(602,"Cinema",2026),R(601,"Sucesso <b>",2026)]})
-        if p=="/3/trending/tv/week": return j({"results":[{"id":100,"name":"Série <i>A","first_air_date":"2022-01-01","poster_path":None},{"id":777,"name":"Nova","original_name":"New Show","first_air_date":"2020-01-01","poster_path":None},{"id":888,"name":"Futura","first_air_date":"2030-01-01","poster_path":None}] if qs["page"]==["1"] else []})
+        if p=="/3/trending/tv/week": return j({"results":[{"id":100,"name":"Série <i>A","first_air_date":"2022-01-01","poster_path":None,"genre_ids":[10764],"original_language":"en"},{"id":777,"genre_ids":[18],"original_language":"en","name":"Nova","original_name":"New Show","first_air_date":"2020-01-01","poster_path":None},{"id":888,"genre_ids":[10764,35],"original_language":"en","name":"Futura","first_air_date":"2030-01-01","poster_path":None}] if qs["page"]==["1"] else []})
         if p=="/3/movie/601": return j({"title":"Sucesso <b>","genres":[{"name":"Ação"}],"watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/movie/5" and "watch/providers" in u.query.replace("%2F","/"): return j({"x":1},500) # uma falha não pode virar repetição sem fim
+        if re.fullmatch("/3/tv/300[1-4]",p): return j({"genres":[{"id":35,"name":"Comédia"},{"id":10764,"name":"Reality"}],"original_language":"en"})
+        if p=="/3/tv/100" and "append_to_response" not in qs and st.get("like"): return j({"genres":[{"id":18,"name":"Drama"}],"original_language":"en"})
         if p in("/3/tv/777","/3/tv/888"): return j({"name":"x","genres":[],"watch/providers":{"results":{}}})
         if p in("/3/movie/602","/3/movie/5"): return j({"title":"x","genres":[],"watch/providers":{"results":{}}})
         if p=="/3/trending/all/week": return j({"results":[R(600,"Em Alta",2026),{"id":1,"media_type":"person","name":"Pessoa"}]})
@@ -97,8 +99,8 @@ def handle(route):
         if p=="/3/tv/100/season/2/watch/providers": return j({"results":{"BR":pr("HBO Max","HBO Max Amazon Channel")}})
         E=lambda n,d,t="Nome <i>":{"episode_number":n,"name":t,"air_date":d}
         if p=="/3/tv/100" and "aggregate_credits" in qs.get("append_to_response",[""])[0]: return j({"name":"A","original_name":"원제","number_of_seasons":3,"number_of_episodes":28,"status":"Returning Series","created_by":[{"name":"Cria"}],"networks":[{"name":"HBO"}],"aggregate_credits":{"cast":[{"name":"Pouco","roles":[{"character":"P"}],"total_episode_count":2,"order":0},{"name":"Muito","roles":[{"character":"M"}],"total_episode_count":20,"order":5}],"crew":[{"name":"Dirige","jobs":[{"job":"Director","episode_count":9}]}]},"content_ratings":{"results":[{"iso_3166_1":"BR","rating":"L"}]}})
-        if p=="/3/tv/100" and "season/2" in qs["append_to_response"][0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
-        if p=="/3/tv/510" and "season/3" in qs["append_to_response"][0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
+        if p=="/3/tv/100" and "season/2" in qs.get("append_to_response",[""])[0]: return j({"season/2":{"episodes":[E(n,D(-30+n)) for n in range(1,11)]},"season/3":{"episodes":[E(1,D(2),"Episódio 1"),E(2,None)]}})
+        if p=="/3/tv/510" and "season/3" in qs.get("append_to_response",[""])[0]: return j({"season/3":{"episodes":[E(1,D(1)),E(2,D(8))]}})
         if p=="/3/tv/100": return j({"last_episode_to_air":{"air_date":D(-7),"season_number":3,"episode_number":1},"name":"Série <i>A","genres":[],"watch/providers":{"results":{"BR":pr("Netflix","HBO Max")}}})
         if p=="/3/tv/500": return j({"name":"Encerrada","status":"Ended","watch/providers":{"results":{"BR":pr("Netflix")}}})
         if p=="/3/tv/510": return j({"name":"Com Data","status":"Returning Series","next_episode_to_air":{"air_date":D(1),"season_number":3,"episode_number":1},"watch/providers":{"results":{"BR":pr("Netflix")}}})
@@ -217,6 +219,17 @@ with sync_playwright() as pw:
     k=len([l for l in log if l[0]=="POST"]); pg.click("[data-tno='777']"); toast("Nova não vai mais aparecer"); assert "Nova" not in pg.inner_text("#tl"); shot(); pg.click("#toast button"); assert "Nova" in pg.inner_text("#tl")
     assert not pg.locator("[data-tno='100']").count(), "título da lista não tem o botão"; pg.click("[data-tres='777']"); pg.click("#nope"); toast("não vai mais"); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); assert "Nova" not in pg.inner_text("#tl")
     pg.click("#cfg"); pg.click("#body details summary"); shot(); pg.click("[data-yes='tv:777']"); pg.click("#close"); assert "Nova" in pg.inner_text("#tl") and stored("nope")["tv:777"]["on"]==0 and len([l for l in log if l[0]=="POST"])==k
+    # parecidos: 2 recusados não bastam; 3 escondem, com motivo; o da lista e o de outro gênero ficam; "Mostrar" vale para sempre
+    st["like"]=True; no=lambda n:pg.evaluate("n=>{const o=JSON.parse(localStorage.getItem('op.nope')||'{}');for(let k=1;k<=n;k++)o['tv:300'+k]={t:'Ruim '+k,y:2020,at:k,on:1};localStorage.setItem('op.nope',JSON.stringify(o))}",n)
+    no(2); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); pg.wait_for_timeout(700); assert "Futura" in pg.inner_text("#tl") and pg.is_hidden("#tsim")
+    no(3); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tsim:not([hidden])"); t=pg.inner_text("#tl"); assert "Futura" not in t and "Nova" in t and "Série <i>A" in t and "1 oculto" in pg.inner_text("#tsim"), t; shot()
+    pg.click("[data-tsim]"); t=pg.inner_text("#tl"); assert pg.locator("#tl .er").count()==1 and "Parecido com Ruim 3, Ruim 2 e Ruim 1" in t, t; shot()
+    pg.click("#cfg"); pg.click("#autono"); pg.click("#close"); assert "Futura" in pg.inner_text("#tl") and pg.is_hidden("#tsim"); pg.click("#cfg"); pg.click("#autono"); pg.click("#close"); assert "Futura" not in pg.inner_text("#tl")
+    pg.click("[data-tsim]"); pg.click("[data-tyes='888']"); toast("voltou"); assert "Futura" in pg.inner_text("#tl") and pg.is_hidden("#tsim")
+    # quem vê muito do mesmo tipo não perde nada: os parecidos da lista contam contra
+    pg.evaluate("()=>{const g=k=>JSON.parse(localStorage.getItem('op.'+k)),o=g('nope'),t=g('taste');delete o['tv:888'];for(const k in t)if(!k.startsWith('tv:300'))t[k]={g:[10764,35],l:'en'};const p=g('past');for(let n=1;n<4;n++)p['x'+n]={id:'x'+n,title:'P'+n,type:'shows',film:false,status:'completed',st:'completed',year:2000,tmdb:'300'+(n+4),last:'2020-01-01T00:00:00Z',rated:'',added:'',seen:1,total:1,rate:0,lw:'',next:null,n:'',k:''},t['tv:300'+(n+4)]={g:[10764,35],l:'en'};localStorage.setItem('op.past',JSON.stringify(p));localStorage.setItem('op.nope',JSON.stringify(o));localStorage.setItem('op.taste',JSON.stringify(t))}")
+    pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er"); pg.wait_for_timeout(700); assert "Futura" in pg.inner_text("#tl") and pg.is_hidden("#tsim")
+    pg.evaluate("()=>{const p=JSON.parse(localStorage.getItem('op.past'));for(const k in p)if(k[0]=='x')delete p[k];localStorage.setItem('op.past',JSON.stringify(p));localStorage.setItem('op.nope','{}')}"); pg.reload(); pg.click("[data-v=trend]"); pg.wait_for_selector("#tl .er")
     # marcar como visto o que não está na lista: filme e série inteira, com confirmação, erro e pedido de nota
     hist=lambda:[x for x in posts("/sync/history") if '"completed"' in json.dumps(x)]
     pg.click("[data-area=film]"); pg.click("[data-v=trend]"); pg.click("[data-tres='602']"); pg.wait_for_selector("#all"); pg.click("#all"); pg.click("[data-w=x]"); pg.click("#all"); assert not hist() and "episódios" not in pg.inner_text("#when")

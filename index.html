@@ -114,6 +114,7 @@ dl{margin:0}dl div{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid 
 label.f{display:block;font-weight:600;margin:14px 0 4px}ol{padding-left:20px;margin:6px 0}li{margin:5px 0}
 .code{font:700 32px/1.2 ui-monospace,monospace;text-align:center;padding:14px;letter-spacing:2px}.err{color:var(--hot);font-weight:600}
 footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
+.lk{min-height:44px;text-align:left;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #toast button{margin-left:10px;min-height:44px;padding:0 8px;color:#ff9da3;font-weight:800}.two{display:grid;gap:8px}.ck.no{color:var(--soft);background:none}
 #toast{position:fixed;bottom:88px;left:16px;right:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#15151a;color:#fff;border:1px solid #fff3;padding:12px 18px;border-radius:16px;z-index:9;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -160,7 +161,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.7";
+const DAY = 864e5, APP = "onde-passa", VER = "3.8";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -209,7 +210,7 @@ const flush = () => flushing = flushing.catch(() => {}).then(async () => {
 });
 function push(...f) { if (!load("uid", "")) return; dirty = [...new Set([...dirty, ...f])]; save("dirty", dirty); flush().catch(() => {}); }
 function wipe(list) { for (const k of list) { delete mem[k]; try { localStorage.removeItem("op." + k); } catch {} } }
-const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps", "trend"];
+const LISTA = ["token", "items", "snap", "info", "last", "past", "news", "pt", "eps", "trend", "taste"];
 async function adopt(u) { // junta o que está neste navegador com o que está na conta
   const was = load("uid", "");
   if (was && was !== u.uid) { wipe([...LISTA, "keys", "off", "nope", "uid", "dirty"]); keys = {}; token = null; off = []; nope = {}; dirty = []; startDemo(); }
@@ -548,18 +549,41 @@ function screens() {
 let trend = load("trend", {}), trendMine = load("tmine", false), trendNew = load("tnew", false), trendAge = load("tage", ""), trendErr = ""; const trending = new Set(), TP = 5; // trend: {film|tv: {at, p, l: [{r, n, c, ok, bad}]}}
 // trendAge: "" ou quantos anos para trás. O que acabou de ser adicionado continua à vista, para desfazer
 const isNo = r => !!nope[key(r.film, r.tid)]?.on && !have(r) && !was(r);
+/* Parecidos com o que foi recusado: mesmo tipo, mesmo idioma original e quase os mesmos gêneros (2/3 em comum).
+   Esconde só com 3 ou mais recusados parecidos, e só se forem mais que os parecidos que a pessoa vê ou quer ver. */
+let taste = load("taste", {}), autoNo = load("autono", true), simOn = false, sims = new Map(); const tasting = new Set(), tasteWait = {}; // taste: { "tv:1": { g: [gêneros], l: idioma } }
+const refused = a => Object.keys(nope).filter(k => nope[k].on && k.startsWith(a === "film" ? "movie:" : "tv:"));
+const liked = a => [...items, ...Object.values(past)].filter(i => i.film === (a === "film") && i.status !== "dropped").sort((x, y) => when(y).localeCompare(when(x)))
+  .map(i => i.tmdb || info[i.id]?.tid).filter(Boolean).slice(0, 150).map(t => key(a === "film", t)).filter(k => !nope[k]?.on);
+const alike = (a, b) => { if (!a?.g.length || !b?.g.length || a.l !== b.l) return false; const n = a.g.filter(x => b.g.includes(x)).length; return n / (a.g.length + b.g.length - n) >= .66; };
+async function loadTaste(a) { // gêneros do que foi recusado e do que é visto: uma consulta por título, guardada
+  if (demo || !autoNo || tasting.has(a) || Date.now() - tasteWait[a] < 3e5) return;
+  const no = refused(a); if (no.length < 3) return; const todo = [...no, ...liked(a)].filter(k => !taste[k]); if (!todo.length) return;
+  tasting.add(a); let bad = 0;
+  try { await Promise.all(Array.from({ length: 4 }, async () => { for (let k; k = todo.shift();) { let d; try { d = await tmdb("/" + k.replace(":", "/")); } catch (e) { if (e.fatal || e instanceof TypeError || ++bad > 5) throw e; continue; } taste[k] = { g: (d?.genres || []).map(g => g.id).filter(Boolean), l: d?.original_language || "" }; } })); }
+  catch { bad = 99; } if (bad) tasteWait[a] = Date.now(); // tenta de novo depois de 5 min
+  save("taste", taste); tasting.delete(a); if (view === "trend") draw();
+}
+function findSims(a) { // { tid: [títulos recusados parecidos] }
+  sims = new Map(); const no = refused(a), yes = liked(a); if (demo || !autoNo || no.length < 3 || [...no, ...yes].filter(k => !taste[k]).length > 5) return; // sem os dados dos dois lados, não esconde nada
+  for (const { r } of trend[a]?.l || []) {
+    const k = key(r.film, r.tid); if (nope[k] || mineNow.has(k)) continue; // nope com on 0: a pessoa já disse que quer ver
+    const n = no.filter(x => alike(r, taste[x])); if (n.length < 3 || n.length <= yes.filter(x => alike(r, taste[x])).length || have(r) || was(r)) continue;
+    sims.set(r.tid, n.sort((x, y) => nope[y].at - nope[x].at).slice(0, 3).map(x => nope[x].t));
+  }
+}
 function setNo(k, t, y, on) { nope[k] = { t, y, at: Date.now(), on }; save("nope", nope); push("nope"); scr.to === "search" ? drawSearch() : draw(); }
-function refuse(r) { const k = key(r.film, r.tid); setNo(k, r.t, r.y, 1); toast(`${r.t} não vai mais aparecer.`, () => setNo(k, r.t, r.y, 0)); }
-const trendFits = x => !isNo(x.r) && (trendAge === "" || x.r.y >= new Date().getFullYear() - trendAge) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)));
+function refuse(r) { const k = key(r.film, r.tid); if (r.g?.length) { taste[k] = { g: r.g, l: r.l }; save("taste", taste); } setNo(k, r.t, r.y, 1); toast(`${r.t} não vai mais aparecer.`, () => setNo(k, r.t, r.y, 0)); }
+const trendFits = x => !isNo(x.r) && sims.has(x.r.tid) === simOn && (trendAge === "" || x.r.y >= new Date().getFullYear() - trendAge) && (!trendNew || mineNow.has(key(x.r.film, x.r.tid)) || !(have(x.r) || was(x.r)));
 const trendTodo = a => (trend[a]?.l || []).find(x => !x.ok && !(Date.now() - x.bad < 3e5) && trendFits(x)); // com falha, tenta de novo só depois de 5 min
 async function loadTrend(a) { // lista inteira de uma vez; serviços, só do que passa nos filtros
-  const old = trend[a], stale = !old || old.p !== TP || Date.now() - old.at > DAY / 2; if (trending.has(a) || demo || (!stale && !trendTodo(a))) return;
+  const old = trend[a], stale = !old || old.p !== TP + 1 || Date.now() - old.at > DAY / 2; if (trending.has(a) || demo || (!stale && !trendTodo(a))) return;
   trending.add(a); trendErr = ""; let t = 0;
   try {
     if (stale) {
       const pages = await Promise.all(Array.from({ length: TP }, (_, n) => tmdb(`/trending/${a === "film" ? "movie" : "tv"}/week`, { page: n + 1 }))), seen = new Set();
       const l = pages.flatMap(p => pick((p?.results || []).map(x => ({ ...x, media_type: a === "film" ? "movie" : "tv" })))).filter(r => !seen.has(r.tid) && seen.add(r.tid)).map((r, n) => ({ r, n: n + 1, c: old?.l.find(x => x.r.tid === r.tid)?.c }));
-      trend[a] = { at: Date.now(), p: TP, l }; if (view === "trend") draw();
+      trend[a] = { at: Date.now(), p: TP + 1, l }; if (view === "trend") draw();
     }
     await Promise.all(Array.from({ length: 6 }, async () => { for (let x; x = trendTodo(a);) { x.bad = Date.now(); try { const c = await facts(x.r.film, x.r.tid); x.c = c ? { on: c.on, g: c.g, min: c.min } : { on: [] }; x.ok = 1; } catch {} if (Date.now() - t > 1200) { t = Date.now(); if (view === "trend") draw(); } } }));
     save("trend", trend);
@@ -567,20 +591,24 @@ async function loadTrend(a) { // lista inteira de uma vez; serviços, só do que
   trending.delete(a); if (view === "trend") draw();
 }
 function trendRow({ r, c, n }) {
+  const why = sims.get(r.tid);
   const i = have(r), w = !i && was(r), yes = !!(i || w), st = yes ? LISTS[(i || w).status || w.st] : "";
-  return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}</span></button><div class="two"><button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button>${yes ? "" : `<button class="ck no" data-tno="${r.tid}" title="Não tenho interesse" aria-label="Não tenho interesse em ${esc(r.t)}"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M10.6 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.9 3.8M6.5 6.6A16.5 16.5 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>`}</div></div>`;
+  return `<div class="er"><button data-tres="${r.tid}">${pic(r.t, r.img && "https://image.tmdb.org/t/p/w185" + r.img, r.tid)}<span><strong>${n}. ${esc(r.t)}</strong><span class="en">${esc([r.y, c?.g?.[0]].filter(Boolean).join(" · "))}</span><span class="ps">${place4({}, c)}</span>${st ? `<small>No seu Simkl: ${st}</small>` : ""}${why ? `<small>Parecido com ${esc(why.slice(0, -1).join(", ") + " e " + why.at(-1))}</small>` : ""}</span></button><div class="two">${why ? `<button class="ck" data-tyes="${r.tid}" aria-label="Mostrar ${esc(r.t)} de novo">Mostrar</button></div></div>` : `<button class="ck" data-tadd="${r.tid}" aria-pressed="${yes}" ${adding.has(key(r.film, r.tid)) ? "disabled" : ""} aria-label="${esc(yes ? r.t + ": " + st : "Quero ver " + r.t)}">${yes ? CK : `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`}</button>${yes ? "" : `<button class="ck no" data-tno="${r.tid}" title="Não tenho interesse" aria-label="Não tenho interesse em ${esc(r.t)}"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M10.6 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.9 3.8M6.5 6.6A16.5 16.5 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>`}</div></div>`}`;
 }
 function drawTrend() {
+  findSims(area); if (!sims.size) simOn = false;
   const all = trend[area]?.l || [], fit = all.filter(trendFits), l = trendMine ? fit.filter(x => x.c?.on.some(o => !off.includes(o.n))) : fit, Y = new Date().getFullYear();
   if (demo) return void ($("list").innerHTML = `<p class="empty">Conecte sua conta para ver o que está em alta.</p>`);
-  if (!trendErr) loadTrend(area);
+  if (!trendErr) loadTrend(area); loadTaste(area);
   // a barra não é refeita a cada atualização: fecharia o seletor de ano aberto
-  if ($("tl")?.dataset.a !== area) { $("list").innerHTML = `<div class="chips" role="group" aria-label="Filtros" style="padding:0 8px 12px"><button data-tm="new">Novos para mim</button><select id="tage" aria-label="Ano de lançamento"><option value="">Qualquer ano</option>${[0, 1, 2, 3, 5, 10, 20].map(n => `<option value="${n}">${n ? "Desde " + (Y - n) : "Só " + Y}</option>`).join("")}</select><button data-tm="mine">Nos meus serviços</button></div><p class="soft" id="tn" style="padding:0 8px 12px"></p><div id="tl" data-a="${area}"></div>`;
+  if ($("tl")?.dataset.a !== area) { $("list").innerHTML = `<div class="chips" role="group" aria-label="Filtros" style="padding:0 8px 12px"><button data-tm="new">Novos para mim</button><select id="tage" aria-label="Ano de lançamento"><option value="">Qualquer ano</option>${[0, 1, 2, 3, 5, 10, 20].map(n => `<option value="${n}">${n ? "Desde " + (Y - n) : "Só " + Y}</option>`).join("")}</select><button data-tm="mine">Nos meus serviços</button></div><p class="soft" id="tn" style="padding:0 8px 12px"></p><p id="tsim" style="padding:0 8px 12px" hidden><button class="lk" data-tsim="1"></button></p><div id="tl" data-a="${area}"></div>`; simOn = false;
     $("tage").onchange = e => { const v = e.target.value; save("tage", trendAge = v === "" ? "" : +v); trendErr = ""; draw(); }; }
   $("tage").value = String(trendAge); $("tage").classList.toggle("on", trendAge !== "");
   for (const b of $("list").querySelectorAll("[data-tm]")) b.setAttribute("aria-pressed", b.dataset.tm === "mine" ? trendMine : trendNew);
   const wait = trending.has(area) && (!all.length || fit.some(x => !x.c));
   $("tn").textContent = all.length ? `${l.length} ${l.length === 1 ? "título" : "títulos"} entre os ${all.length} ${area === "film" ? "filmes" : ""} mais procurados da semana no mundo.`.replace("  ", " ") : "";
+  $("tsim").hidden = !sims.size; $("tsim").firstChild.textContent = simOn ? "Voltar ao Em alta" : `${sims.size} ${sims.size > 1 ? "ocultos por serem parecidos" : "oculto por ser parecido"} com o que você recusou. Ver`;
+  if (simOn) $("tn").textContent = "Escondidos porque lembram títulos que você recusou. Toque em Mostrar se algum interessar.";
   $("tl").innerHTML = l.map(trendRow).join("") + (trendErr && !l.length ? `<p class="empty">${esc(trendErr)}</p>` : wait && (trendMine || !l.length) ? `<p class="empty">${l.length ? "Consultando os demais…" : "Carregando…"}</p>` : l.length ? "" : `<p class="empty">Nenhum título em alta passou pelos filtros. Escolha um ano mais antigo ou desligue um filtro.</p>`);
 }
 const trendAt = id => trend[area]?.l.find(x => String(x.r.tid) === id)?.r;
@@ -712,7 +740,7 @@ function drawNews() {
 
 /* ---------- busca e interesse ---------- */
 let found = [], hot = null, sseq = 0, serr = "", sbusy = false; const mineNow = new Set(), adding = new Set();
-const pick = l => (l || []).filter(r => r.media_type === "movie" || r.media_type === "tv").map(r => ({ film: r.media_type === "movie", tid: r.id, t: r.title || r.name, o: r.original_title || r.original_name || "", y: +(r.release_date || r.first_air_date || "").slice(0, 4) || 0, img: r.poster_path }));
+const pick = l => (l || []).filter(r => r.media_type === "movie" || r.media_type === "tv").map(r => ({ film: r.media_type === "movie", tid: r.id, t: r.title || r.name, o: r.original_title || r.original_name || "", y: +(r.release_date || r.first_air_date || "").slice(0, 4) || 0, img: r.poster_path, g: r.genre_ids || [], l: r.original_language || "" }));
 const have = r => items.find(i => i.film === r.film && String(i.tmdb || info[i.id]?.tid || "") === String(r.tid));
 const was = r => Object.values(past).find(p => p.k === key(r.film, r.tid) || (r.y && [r.t, r.o].some(t => p.n === plain(t) + "|" + r.y)));
 async function lookFor() {
@@ -1064,7 +1092,7 @@ function settings() {
   const acct = `<h3>Conta</h3>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>.</p><div class="acts"><button class="btn alt" id="leave">Sair deste aparelho</button></div>` : `<p class="soft">Entre para usar o app em outros aparelhos sem digitar as chaves de novo.</p><div class="acts">${G}</div>`}`;
   open(token ? `<h2>Ajustes</h2>${THEMES}${acct}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
     ${list.map(o => `<label class="sv">${logo(o.logo)}<span>${esc(o.n)}</span><input type="checkbox" data-o="${esc(o.n)}" ${off.includes(o.n) ? "" : "checked"}></label>`).join("") || "<p>Aparecem aqui depois da primeira sincronização.</p>"}
-    ${nos.length ? `<h3>Sem interesse</h3><details class="sz"><summary>Títulos escondidos<span>${nos.length}</span></summary>${nos.map(([k, v]) => `<div class="ep"><span>${esc(v.t)}<small>${esc([k.startsWith("movie") ? "Filme" : "Série", v.y].filter(Boolean).join(", "))}</small></span><button class="ck" data-yes="${esc(k)}" aria-label="Voltar a sugerir ${esc(v.t)}">Voltar</button></div>`).join("")}</details>` : ""}
+    ${nos.length ? `<h3>Sem interesse</h3><label class="sv"><span>Ocultar parecidos automaticamente</span><input type="checkbox" id="autono" ${autoNo ? "checked" : ""}></label><details class="sz"><summary>Títulos escondidos<span>${nos.length}</span></summary>${nos.map(([k, v]) => `<div class="ep"><span>${esc(v.t)}<small>${esc([k.startsWith("movie") ? "Filme" : "Série", v.y].filter(Boolean).join(", "))}</small></span><button class="ck" data-yes="${esc(k)}" aria-label="Voltar a sugerir ${esc(v.t)}">Voltar</button></div>`).join("")}</details>` : ""}
     <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar do Simkl</button></div><h3>Chaves</h3>${conn}`
   : `<h2>Conectar o Simkl</h2>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>. Falta só informar duas chaves gratuitas, uma única vez.</p>` : `<p>Se você já usou o app com sua conta Google, basta entrar. Sem conta, as chaves ficam só neste navegador.</p><div class="acts" style="margin:12px 0 18px">${G}</div>`}
     <ol><li><a href="https://simkl.com/settings/developer/" target="_blank" rel="noopener">No Simkl</a>, crie um app <strong>AUTH V2</strong> do tipo “TV, devices &amp; command line” e copie o Client ID.</li>
@@ -1077,6 +1105,7 @@ function settings() {
     const t = token.refresh; wipe(LISTA);
     token = null; push("token"); oauth("revoke", { client_id: keys.simkl, token: t }).catch(() => {}); startDemo(); dlg.close();
   };
+  if ($("autono")) $("autono").onchange = e => { save("autono", autoNo = e.target.checked); draw(); };
   $("body").querySelectorAll("[data-yes]").forEach(b => b.onclick = () => { const v = nope[b.dataset.yes]; setNo(b.dataset.yes, v.t, v.y, 0); b.disabled = true; b.textContent = "Voltou"; });
   $("body").querySelectorAll("[data-o]").forEach(b => b.onchange = () => { off = b.checked ? off.filter(n => n !== b.dataset.o) : [...off, b.dataset.o]; save("off", off); push("off"); draw(); });
 }
@@ -1140,6 +1169,8 @@ document.addEventListener("click", e => {
   else if (d.area) setArea(d.area);
   else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
   else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
+  else if (d.tsim) { simOn = !simOn; draw(); }
+  else if (d.tyes) { const r = trendAt(d.tyes); if (r) { setNo(key(r.film, r.tid), r.t, r.y, 0); toast(`${r.t} voltou ao Em alta.`); } }
   else if (d.tno) { const r = trendAt(d.tno); if (r) refuse(r); }
   else if (d.tres || d.tadd) { const r = trendAt(d.tres || d.tadd); if (r) d.tadd ? want(r) : preview(r); }
   else if ("tm" in d) { if (d.tm === "mine") save("tmine", trendMine = !trendMine); else save("tnew", trendNew = !trendNew); draw(); }
