@@ -7,6 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1f3a34">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f3a34'/%3E%3Crect x='10' y='16' width='44' height='30' rx='4' fill='%23f4efe2'/%3E%3Cpath d='M27 24v14l12-7z' fill='%23d9482b'/%3E%3C/svg%3E">
 <script>try { const t = JSON.parse(localStorage.getItem("op.theme")); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <style>
@@ -134,6 +136,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
   <main>
     <div class="note" id="demo" hidden><p id="demot"></p><div class="acts"><button class="btn" data-login id="enter">Entrar com Google</button><button class="btn alt" id="go">Usar sem conta Google</button></div></div>
     <div class="note" id="tip" hidden><p><strong>Não digite as chaves de novo.</strong> Entre com Google para guardar sua conexão e usar o app em outros aparelhos.</p><div class="acts"><button class="btn" data-login>Entrar com Google</button><button class="btn alt" id="notip">Agora não</button></div></div>
+    <div class="note" id="inst" hidden><p><strong>Instale o Onde Passa</strong> para abrir pelo ícone, em tela própria.</p><div class="acts"><button class="btn" data-inst="1">Instalar</button><button class="btn alt" data-inst="">Agora não</button></div></div>
     <button class="find" id="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5"/></svg>Buscar ou adicionar títulos</button>
     <section class="note" id="ask" aria-labelledby="askt" hidden></section>
     <div id="newsrow"></div>
@@ -166,7 +169,7 @@ footer{font-size:14px;color:var(--soft);padding:28px 20px 110px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DAY = 864e5, APP = "onde-passa", VER = "3.9";
+const DAY = 864e5, APP = "onde-passa", VER = "4.0";
 
 /* ---------- armazenamento (só neste navegador) ---------- */
 const mem = {};
@@ -527,6 +530,7 @@ function draw() {
   for (const k of ["find", "newsrow", "tabs"]) $(k).hidden = area === "seen"; $("seen").hidden = !hist(); $("hq").placeholder = view === "done" ? "Buscar nos filmes que já vi" : "Buscar no que já vi"; $("hq").setAttribute("aria-label", $("hq").placeholder);
   if ($("tabs").dataset.a !== area) { $("tabs").dataset.a = area; $("tabs").innerHTML = TABS[area].map(([v, n]) => `<button data-v="${v}">${n}</button>`).join(""); }
   for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.v === view);
+  $("inst").hidden = !canInst || demo || load("noinst", false);
   drawAsk();
   const nw = freshNews(), x = $("newsrow").querySelector(".scr")?.scrollLeft || 0;
   $("newsrow").innerHTML = lay === "ep" ? (nw.length ? `<button class="sec mini" data-go="news">Novidades<i>${nw.slice(0, 3).map(n => poster(n.i, 92)).join("")}</i><span>Ver ${nw.length}</span></button>` : "") : nw.length ? `<button class="sec" data-go="news">Novidades<span>Ver todas</span></button><div class="scr">${nw.slice(0, 12).map(n => `<button class="nw" data-id="${esc(n.i.id)}">${poster(n.i, 185)}<span>${esc(n.s[0])}</span></button>`).join("")}</div>`
@@ -1093,6 +1097,13 @@ function grade(i, what) { // a nota do Simkl vale para o título inteiro
     if (!demo) { save("items", items); save("past", past); } if (b.isConnected) dlg.close(); toast(demo ? "Nota salva (só na demonstração)" : `Nota ${g} salva no Simkl`); draw();
   };
 }
+/* ---------- instalação (Chrome, Edge e Samsung Internet avisam quando dá para instalar) ---------- */
+let canInst = null; const installed = () => matchMedia("(display-mode:standalone)").matches;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); canInst = e; draw(); });
+addEventListener("appinstalled", () => { canInst = null; draw(); toast("Instalado. Procure o ícone Onde Passa."); });
+async function install() { const e = canInst; if (!e) return; canInst = null; e.prompt(); await e.userChoice.catch(() => {}); draw(); }
+if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+
 /* ---------- viu algo ontem? uma vez por dia, para séries em andamento; o dia vira às 5h, para quem vê de madrugada ---------- */
 let picks = new Map(), askMax = 4, asking = false; // id: quantos episódios seguidos
 const today5 = () => { const d = new Date(Date.now() - 5 * 36e5); d.setHours(0, 0, 0, 0); return d; };
@@ -1144,7 +1155,7 @@ function settings() {
     <p class="soft">${user ? "Ficam guardadas na sua conta. Você não precisa digitar de novo." : "Ficam guardadas só neste navegador."}</p><p class="err" id="err" role="alert"></p><button class="btn" id="conn">${token ? "Salvar chaves" : "Conectar ao Simkl"}</button>`;
   const G = `<button class="btn" data-login>Entrar com Google</button>`;
   const acct = `<h3>Conta</h3>${user ? `<p>Você entrou como <strong>${esc(user.email)}</strong>.</p><div class="acts"><button class="btn alt" id="leave">Sair deste aparelho</button></div>` : `<p class="soft">Entre para usar o app em outros aparelhos sem digitar as chaves de novo.</p><div class="acts">${G}</div>`}`;
-  open(token ? `<h2>Ajustes</h2>${THEMES}${acct}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
+  open(token ? `<h2>Ajustes</h2>${THEMES}${acct}${installed() ? "" : `<h3>Instalar</h3>${canInst ? `<div class="acts" style="margin-top:0"><button class="btn alt" id="instal">Instalar neste aparelho</button></div>` : `<p class="soft">No Chrome, abra o menu ⋮ e toque em <strong>Adicionar à tela inicial</strong> e depois em <strong>Instalar</strong>.</p>`}`}<h3>Meus serviços</h3><p class="soft">Desmarque os que você não assina.</p>
     ${list.map(o => `<label class="sv">${logo(o.logo)}<span>${esc(o.n)}</span><input type="checkbox" data-o="${esc(o.n)}" ${off.includes(o.n) ? "" : "checked"}></label>`).join("") || "<p>Aparecem aqui depois da primeira sincronização.</p>"}
     ${nos.length ? `<h3>Sem interesse</h3><label class="sv"><span>Ocultar parecidos automaticamente</span><input type="checkbox" id="autono" ${autoNo ? "checked" : ""}></label><details class="sz"><summary>Títulos escondidos<span>${nos.length}</span></summary>${nos.map(([k, v]) => `<div class="ep"><span>${esc(v.t)}<small>${esc([k.startsWith("movie") ? "Filme" : "Série", v.y].filter(Boolean).join(", "))}</small></span><button class="ck" data-yes="${esc(k)}" aria-label="Voltar a sugerir ${esc(v.t)}">Voltar</button></div>`).join("")}</details>` : ""}
     <h3>Dados</h3><div class="acts" style="margin-top:0"><button class="btn alt" id="again">Atualizar tudo agora</button><button class="btn alt" id="out">Desconectar do Simkl</button></div><h3>Chaves</h3>${conn}`
@@ -1154,6 +1165,7 @@ function settings() {
   paintTheme(); for (const b of document.querySelectorAll("[data-theme-set]")) b.onclick = () => setTheme(b.dataset.themeSet);
   if ($("leave")) $("leave").onclick = e => { e.target.disabled = true; logout(); };
   $("conn").onclick = connect;
+  if ($("instal")) $("instal").onclick = () => { dlg.close(); install(); };
   if ($("again")) $("again").onclick = () => { dlg.close(); sync(true); };
   if ($("out")) $("out").onclick = async () => {
     const t = token.refresh; wipe(LISTA);
@@ -1223,6 +1235,7 @@ document.addEventListener("click", e => {
   else if (d.area) setArea(d.area);
   else if (d.rate) { const i = byId(d.rate); if (i) grade(i, "Sua nota"); }
   else if (d.h) { const g = d.h[0], v = d.h.slice(1); if (g === "m") hmax += 60; else { hmax = 60; if (g === "s") hsort = hsort === "new" ? "rate" : "new"; else if (g === "f") hf = hf === v ? "" : v; else if (v) hk = hk === v ? "" : v; else hk = hf = ""; } draw(); }
+  else if ("inst" in d) { if (d.inst) install(); else { save("noinst", true); draw(); } }
   else if (d.yk) { picks.get(d.yk) ? picks.delete(d.yk) : picks.set(d.yk, 1); drawAsk(); }
   else if (d.yn) { const n = (picks.get(d.yn) || 0) + +d.by; n > 0 ? picks.set(d.yn, n) : picks.delete(d.yn); drawAsk(); }
   else if (d.ya === "more") { askMax += 6; drawAsk(); }

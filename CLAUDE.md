@@ -34,9 +34,13 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 - Nota: pedida depois de cada "Já vi" e, ao sincronizar, para o que foi visto fora do app nos últimos 7 dias.
 - As telas usam `history` para o botão voltar do Android funcionar.
 
+## Instalação
+- PWA: `manifest.webmanifest`, `icons/` e `sw.js`. O `sw.js` tenta a rede primeiro e só guarda arquivos deste site, nunca respostas das APIs. Mudou a lista `BASE`? Trocar o nome em `CACHE`.
+- O convite para instalar usa `beforeinstallprompt`; não aparece na demonstração.
+
 ## Rodar e testar
 - Local: `python3 -m http.server 8000` e abrir http://localhost:8000
-- Testes: `pip install playwright`, ter o Google Chrome instalado e rodar `python3 tests/test_app.py` (termina em `OK`; telas em `tests/telas/`)
+- Testes: `pip install playwright`, ter o Google Chrome instalado e rodar `python3 tests/test_app.py` (termina em `OK`; telas em `tests/telas/`) e `python3 tests/test_pwa.py` (instalação e uso sem internet)
 
 ## Regras
 - Nunca colocar chaves ou tokens do Simkl, do TMDB e do OMDb no código, nos testes ou no git. O usuário digita as chaves no app; elas ficam no localStorage e, com login Google, no Firestore da conta. A configuração `FB` (apiKey do Firebase) é pública por natureza e pode ficar no código.
@@ -62,7 +66,7 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 ## Conta Google (Firebase, projeto ondepassa-adc89)
 - Login opcional por popup (redirect não funciona com domínio diferente do authDomain). Só o SDK de Auth é carregado; o Firestore é usado por REST.
 - `users/{uid}` guarda `keys`, `token`, `off`, `nope` e `asked` como texto JSON. A regra do Firestore só permite a própria conta; não afrouxar.
-- Mudou um desses três campos? Chamar `push("campo")`. Sem rede, ele fica em `dirty` e sobe depois.
+- Mudou um desses campos? Chamar `push("campo")`. Sem rede, ele fica em `dirty` e sobe depois.
 - Antes de renovar o token do Simkl, `refresh()` relê a conta: outro aparelho pode já ter renovado.
 - "Sair deste aparelho" limpa só o navegador; "Desconectar do Simkl" vale para todos os aparelhos.
 
@@ -74,5 +78,4 @@ App web pessoal: lê as listas do Simkl e mostra em qual streaming do Brasil cad
 
 ## Próximos passos possíveis
 1. Conferir as gravações com a conta real.
-2. Instalação na tela inicial (manifest e service worker).
-3. Notificação no celular quando um título entrar em um streaming (exige servidor ou tarefa agendada).
+2. Notificação no celular quando um título entrar em um streaming (exige servidor ou tarefa agendada).
